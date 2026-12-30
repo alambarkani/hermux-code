@@ -23,6 +23,7 @@ impl HermuxApp {
         self.search.search.clear();
         self.groups.close_diffs_and_settings();
         self.folder = Some(OpenFolder::new(path, &self.context));
+        self.start_language_servers();
         self.session.remember_folder(path);
         self.is_sidebar_visible = true;
     }

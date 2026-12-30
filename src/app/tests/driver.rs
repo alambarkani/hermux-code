@@ -47,6 +47,14 @@ impl Driver {
         self.step();
     }
 
+    /// Adds an extension with this manifest to the configuration.
+    pub fn install_extension(&mut self, manifest: &str) {
+        let folder = self.config.path().join("extensions/test");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("extension.json"), manifest).unwrap();
+        self.run(Command::ReloadExtensions);
+    }
+
     pub fn app(&mut self) -> &mut HermuxApp {
         self.harness.state_mut()
     }

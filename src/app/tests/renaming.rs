@@ -1,21 +1,32 @@
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use eframe::egui::{Key, Modifiers};
 
 use super::driver::Driver;
 use crate::app::action::Location;
-use crate::language::LanguageServer;
+use crate::language::{LanguageServer, OpenDocument};
 use crate::language::rename::{FileEdits, RenameAnswer, RenameReply, RenameRequest, TextEdit, TextPosition};
 
 /// Stands in for the language server of an extension. The tests decide what it answers.
 #[derive(Default)]
 pub struct FakeServer {
+    documents: Mutex<Vec<OpenDocument>>,
+    changed_files: Mutex<Vec<PathBuf>>,
     requests: Mutex<Vec<(RenameRequest, RenameReply)>>,
 }
 
 impl LanguageServer for FakeServer {
     fn supports(&self, language: &str) -> bool {
         language == "Rust"
+    }
+
+    fn update_documents(&self, documents: Vec<OpenDocument>) {
+        *self.documents.lock().unwrap() = documents;
+    }
+
+    fn files_changed(&self, paths: &[PathBuf]) {
+        self.changed_files.lock().unwrap().extend_from_slice(paths);
     }
 
     fn rename(&self, request: RenameRequest, reply: RenameReply) {
@@ -98,7 +109,8 @@ fn the_edits_of_the_language_server_are_applied() {
     assert_eq!(request.path, driver.path("a.rs"));
     assert_eq!(request.position, TextPosition { line: 0, column: 5 });
     assert_eq!(request.new_name, "assist");
-    let unsaved = request.open_documents.iter().find(|open| open.path == driver.path("c.rs"));
+    let documents = server.documents.lock().unwrap().clone();
+    let unsaved = documents.iter().find(|open| open.path == driver.path("c.rs"));
     assert_eq!(unsaved.unwrap().text.to_string(), "/fn c() { helper(); }\n");
     reply.send(Ok(vec![
         edits(&driver, "a.rs", &[(0, 14, 20), (0, 3, 9)], "assist"),
@@ -110,6 +122,7 @@ fn the_edits_of_the_language_server_are_applied() {
     assert_eq!(driver.text(), "fn assist() { assist(); }\n");
     assert_eq!(driver.read("a.rs"), "fn helper() { helper(); }\n");
     assert_eq!(driver.read("b.rs"), "fn b() { assist(); }\r\n");
+    assert!(server.changed_files.lock().unwrap().contains(&driver.path("b.rs")));
     driver.press(Modifiers::CTRL, Key::Z);
     assert_eq!(driver.text(), "fn helper() { helper(); }\n");
     driver.open("c.rs");

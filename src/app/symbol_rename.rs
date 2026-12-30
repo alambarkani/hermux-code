@@ -5,7 +5,7 @@ use super::HermuxApp;
 use crate::editor::buffer::BufferId;
 use crate::editor::movement::is_word_char;
 use crate::language::LanguageServer;
-use crate::language::rename::{FileEdits, OpenDocument, PendingRename, RenameRequest, TextPosition};
+use crate::language::rename::{FileEdits, PendingRename, RenameRequest, TextPosition};
 use crate::ui::rename_box::{RenameBox, RenameBoxResult};
 
 /// A rename from asking for the new name until the language server has answered.
@@ -24,6 +24,13 @@ struct SentRequest {
     revisions: Vec<(BufferId, u64)>,
 }
 
+#[cfg(test)]
+impl SymbolRename {
+    pub fn error(&self) -> Option<&str> {
+        self.rename_box.error()
+    }
+}
+
 impl HermuxApp {
     /// Renaming needs to understand the code, which only language servers do.
     pub(super) fn start_symbol_rename(&mut self) {
@@ -33,7 +40,7 @@ impl HermuxApp {
         let language = buffer.highlighter.syntax_name();
         let Some(server) = self.language_servers.for_language(language) else {
             self.notifications
-                .info(format!("Renaming needs a language server for {language}, and none is installed."));
+                .info(format!("Renaming needs a language server for {language}, which no extension provides."));
             return;
         };
         let Some(path) = buffer.document.path() else {
@@ -71,19 +78,10 @@ impl HermuxApp {
     }
 
     fn request_rename(&mut self, new_name: String) {
+        self.sync_documents();
         let Some(rename) = &mut self.symbol_rename else {
             return;
         };
-        let open_documents = self
-            .buffers
-            .iter()
-            .filter_map(|buffer| {
-                Some(OpenDocument {
-                    path: buffer.document.path()?.to_path_buf(),
-                    text: buffer.document.rope().clone(),
-                })
-            })
-            .collect();
         let context = self.context.clone();
         let (reply, answer) = PendingRename::new(move || context.request_repaint());
         rename.request = Some(SentRequest {
@@ -99,7 +97,6 @@ impl HermuxApp {
             path: rename.path.clone(),
             position: rename.position,
             new_name,
-            open_documents,
         };
         rename.server.rename(request, reply);
     }

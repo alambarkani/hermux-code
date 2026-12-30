@@ -35,6 +35,11 @@ impl RenameBox {
         }
     }
 
+    #[cfg(test)]
+    pub fn error(&self) -> Option<&str> {
+        self.error.as_deref()
+    }
+
     /// Lets the user try again after a failed rename.
     pub fn show_error(&mut self, error: String) {
         self.error = Some(error);

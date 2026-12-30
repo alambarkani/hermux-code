@@ -48,6 +48,8 @@ impl HermuxApp {
                         self.notifications.error(format!("{} was not changed: {error}", document.title()));
                         continue;
                     }
+                    // The next change would otherwise be based on the old text.
+                    self.language_servers.files_changed(document.path());
                     count
                 }
             };

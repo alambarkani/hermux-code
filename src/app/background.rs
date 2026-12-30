@@ -41,6 +41,7 @@ impl HermuxApp {
             self.is_panel_visible = false;
             self.groups.focus_editor();
         }
+        self.sync_settled_documents();
         self.poll_symbol_rename();
         self.update_change_markers();
         self.update_diffs();
@@ -57,6 +58,7 @@ impl HermuxApp {
             folder.repository.refresh();
         }
         self.check_open_files();
+        self.language_servers.files_changed(paths.iter().map(PathBuf::as_path));
         let settings_path = self.config.settings_path();
         if paths.contains(&settings_path) {
             self.reload_settings();

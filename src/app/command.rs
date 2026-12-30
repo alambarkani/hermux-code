@@ -128,6 +128,8 @@ commands! {
     OpenSettings: Always, "Preferences: Open Settings", [ctrl(Key::Comma)];
     OpenSettingsFile: Window, "Preferences: Open Settings File", [];
     SelectTheme: Window, "Preferences: Color Theme", [after_ctrl_k(ctrl(Key::T))];
+    OpenExtensionsFolder: Window, "Extensions: Open Extensions Folder", [];
+    ReloadExtensions: Window, "Extensions: Reload Extensions", [];
     ShowAbout: Window, "Help: About", [];
 }
 

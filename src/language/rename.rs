@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
 use crossbeam_channel::{Receiver, Sender, TryRecvError, bounded};
-use ropey::Rope;
 
 /// Both numbers start at zero, and columns count characters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -10,22 +9,12 @@ pub struct TextPosition {
     pub column: usize,
 }
 
-/// The text of an open file, which may have unsaved changes.
 #[derive(Clone, Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "only language servers read this"))]
-pub struct OpenDocument {
-    pub path: PathBuf,
-    pub text: Rope,
-}
-
-#[derive(Clone, Debug)]
-#[cfg_attr(not(test), expect(dead_code, reason = "only language servers read this"))]
 pub struct RenameRequest {
     pub path: PathBuf,
     /// Somewhere in the name to change.
     pub position: TextPosition,
     pub new_name: String,
-    pub open_documents: Vec<OpenDocument>,
 }
 
 #[derive(Clone, Debug)]
@@ -45,14 +34,12 @@ pub struct FileEdits {
 pub type RenameAnswer = Result<Vec<FileEdits>, String>;
 
 /// Where a language server sends its answer.
-#[cfg_attr(not(test), expect(dead_code, reason = "only language servers use this"))]
 pub struct RenameReply {
     sender: Sender<RenameAnswer>,
     wake: Box<dyn Fn() + Send>,
 }
 
 impl RenameReply {
-    #[cfg_attr(not(test), expect(dead_code, reason = "only language servers call this"))]
     pub fn send(self, answer: RenameAnswer) {
         // Nobody listens any more once the rename has been cancelled.
         let _ = self.sender.send(answer);

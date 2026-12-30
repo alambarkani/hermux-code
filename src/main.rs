@@ -3,9 +3,11 @@
 mod app;
 mod docking;
 mod editor;
+mod extensions;
 mod fuzzy;
 mod git;
 mod language;
+mod process;
 mod settings;
 mod terminal;
 mod theme;

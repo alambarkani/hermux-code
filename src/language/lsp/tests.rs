@@ -1,0 +1,232 @@
+use std::fs;
+use std::io::BufReader;
+use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use crossbeam_channel::{Receiver, unbounded};
+use ropey::Rope;
+use serde_json::json;
+use tempfile::TempDir;
+
+use super::documents::uri_of;
+use super::launcher::Launched;
+use super::messages::{read_message, write_message};
+use super::*;
+use crate::language::rename::{PendingRename, RenameAnswer, TextPosition};
+
+const TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The server's side of a connection, driven by a test.
+struct Peer {
+    input: BufReader<std::io::PipeReader>,
+    output: std::io::PipeWriter,
+}
+
+impl Peer {
+    fn receive(&mut self) -> Value {
+        read_message(&mut self.input).unwrap().expect("the client sends something")
+    }
+
+    fn expect(&mut self, method: &str) -> Value {
+        let message = self.receive();
+        assert_eq!(message["method"], method, "{message}");
+        message
+    }
+
+    fn send(&mut self, message: Value) {
+        write_message(&mut self.output, &message).unwrap();
+    }
+
+    fn answer(&mut self, request: &Value, result: Value) {
+        self.send(json!({"jsonrpc": "2.0", "id": request["id"], "result": result}));
+    }
+
+    fn initialize(&mut self, capabilities: Value) -> Value {
+        let request = self.expect("initialize");
+        self.answer(&request, json!({"capabilities": capabilities}));
+        self.expect("initialized");
+        self.expect("workspace/didChangeConfiguration");
+        request
+    }
+}
+
+struct Fixture {
+    folder: TempDir,
+    server: LspServer,
+    peers: Receiver<Peer>,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let folder = tempfile::tempdir().unwrap();
+        let (sender, peers) = unbounded();
+        let launch: Launch = Box::new(move || {
+            let (client_output, input) = std::io::pipe().unwrap();
+            let (output, server_output) = std::io::pipe().unwrap();
+            sender
+                .send(Peer { input: BufReader::new(client_output), output: server_output })
+                .unwrap();
+            Ok(Launched { input: Box::new(input), output: Box::new(output), process: None })
+        });
+        let server = LspServer::with_launcher(config(folder.path()), Some(folder.path().to_path_buf()), launch);
+        Self { folder, server, peers }
+    }
+
+    fn peer(&self) -> Peer {
+        self.peers.recv_timeout(TIMEOUT).expect("the server is started")
+    }
+
+    fn open(&self, name: &str, text: &str) -> OpenDocument {
+        OpenDocument {
+            path: self.folder.path().join(name),
+            language: "Rust".to_owned(),
+            text: Rope::from_str(text),
+        }
+    }
+
+    fn rename(&self, name: &str, column: usize) -> Receiver<RenameAnswer> {
+        let (sender, receiver) = unbounded();
+        let pending: Arc<Mutex<Option<PendingRename>>> = Arc::default();
+        let answered = Arc::clone(&pending);
+        let (reply, answer) = PendingRename::new(move || {
+            let answer = answered.lock().unwrap().as_ref().and_then(PendingRename::poll);
+            sender.send(answer.expect("there is an answer")).unwrap();
+        });
+        *pending.lock().unwrap() = Some(answer);
+        let request = RenameRequest {
+            path: self.folder.path().join(name),
+            position: TextPosition { line: 0, column },
+            new_name: "new".to_owned(),
+        };
+        self.server.rename(request, reply);
+        receiver
+    }
+}
+
+fn config(folder: &Path) -> ServerConfig {
+    ServerConfig {
+        command: "fake".to_owned(),
+        arguments: Vec::new(),
+        languages: HashMap::from([("Rust".to_owned(), "rust".to_owned())]),
+        initialization_options: json!({"fast": true}),
+        settings: json!({"fake": {"level": 3}}),
+        extension_folder: folder.to_path_buf(),
+    }
+}
+
+fn answer_of(receiver: &Receiver<RenameAnswer>) -> RenameAnswer {
+    receiver.recv_timeout(TIMEOUT).expect("the rename is answered")
+}
+
+#[test]
+fn a_rename_waits_for_the_server_and_covers_open_and_closed_files() {
+    let fixture = Fixture::new();
+    fs::write(fixture.folder.path().join("closed.rs"), "é old\r\n").unwrap();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "😀 old")]);
+    let answer = fixture.rename("a.rs", 3);
+    let mut peer = fixture.peer();
+    let initialize = peer.initialize(json!({"renameProvider": {"prepareProvider": true}}));
+    assert_eq!(initialize["params"]["rootUri"], json!(uri_of(fixture.folder.path()).unwrap()));
+    assert_eq!(initialize["params"]["initializationOptions"]["fast"], true);
+    let opened = peer.expect("textDocument/didOpen");
+    assert_eq!(opened["params"]["textDocument"]["languageId"], "rust");
+    assert_eq!(opened["params"]["textDocument"]["text"], "😀 old");
+    let rename = peer.expect("textDocument/rename");
+    assert_eq!(rename["params"]["position"], json!({"line": 0, "character": 4}));
+    let edit = |start: usize| {
+        json!([{
+            "range": {"start": {"line": 0, "character": start}, "end": {"line": 0, "character": start + 3}},
+            "newText": "new",
+        }])
+    };
+    let uri = |name: &str| uri_of(&fixture.folder.path().join(name)).unwrap();
+    let edits = json!({"documentChanges": [
+        {"textDocument": {"uri": uri("a.rs"), "version": 1}, "edits": edit(3)},
+        {"textDocument": {"uri": uri("closed.rs"), "version": null}, "edits": edit(2)},
+    ]});
+    peer.answer(&rename, edits);
+    let files = answer_of(&answer).unwrap();
+    let columns: Vec<_> = files.iter().map(|file| (file.edits[0].start.column, file.edits[0].end.column)).collect();
+    assert_eq!(columns, [(2, 5), (2, 5)]);
+}
+
+#[test]
+fn changes_and_questions_are_exchanged() {
+    let fixture = Fixture::new();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "one")]);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({}));
+    peer.expect("textDocument/didOpen");
+    fixture.server.update_documents(vec![fixture.open("a.rs", "two")]);
+    let change = peer.expect("textDocument/didChange");
+    assert_eq!(change["params"]["textDocument"]["version"], 2);
+    assert_eq!(change["params"]["contentChanges"][0]["text"], "two");
+
+    let items = json!({"items": [{"section": "fake.level"}, {"section": "other"}]});
+    peer.send(json!({"jsonrpc": "2.0", "id": "q", "method": "workspace/configuration", "params": items}));
+    let answer = peer.receive();
+    assert_eq!((&answer["id"], &answer["result"]), (&json!("q"), &json!([3, null])));
+    peer.send(json!({"jsonrpc": "2.0", "id": 9, "method": "unknown/request"}));
+    assert!(peer.receive()["error"].is_object());
+
+    let git_index = fixture.folder.path().join(".git/index");
+    fixture.server.files_changed(&[git_index, fixture.folder.path().join("gone.rs")]);
+    let changes = peer.expect("workspace/didChangeWatchedFiles");
+    assert_eq!(changes["params"]["changes"].as_array().unwrap().len(), 1);
+    assert_eq!(changes["params"]["changes"][0]["type"], 3);
+
+    assert!(answer_of(&fixture.rename("a.rs", 0)).unwrap_err().contains("cannot rename"));
+    drop(fixture.server);
+    peer.expect("shutdown");
+    peer.expect("exit");
+    assert_eq!(read_message(&mut peer.input).unwrap(), None);
+}
+
+#[test]
+fn a_crash_is_reported_and_the_next_rename_starts_the_server_again() {
+    let fixture = Fixture::new();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "old")]);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({"renameProvider": true}));
+    peer.expect("textDocument/didOpen");
+    let answer = fixture.rename("a.rs", 0);
+    let request = peer.expect("textDocument/rename");
+    peer.send(json!({"jsonrpc": "2.0", "id": request["id"], "error": {"code": 1, "message": "not here"}}));
+    assert_eq!(answer_of(&answer).unwrap_err(), "not here");
+    let answer = fixture.rename("a.rs", 0);
+    peer.expect("textDocument/rename");
+    drop(peer);
+    assert!(answer_of(&answer).unwrap_err().contains("has stopped"));
+
+    fixture.server.update_documents(vec![fixture.open("a.rs", "older")]);
+    let answer = fixture.rename("a.rs", 0);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({"renameProvider": true}));
+    let opened = peer.expect("textDocument/didOpen");
+    assert_eq!(opened["params"]["textDocument"]["text"], "older");
+    let request = peer.expect("textDocument/rename");
+    peer.answer(&request, Value::Null);
+    assert!(answer_of(&answer).unwrap_err().contains("nothing to change"));
+    assert!(fixture.peers.is_empty());
+}
+
+#[test]
+fn a_missing_program_is_only_tried_again_for_a_rename() {
+    let folder = tempfile::tempdir().unwrap();
+    let attempts = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&attempts);
+    let launch: Launch = Box::new(move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        Err("not installed".to_owned())
+    });
+    let (_, peers) = unbounded();
+    let server = LspServer::with_launcher(config(folder.path()), None, launch);
+    let fixture = Fixture { folder, server, peers };
+    for text in ["a", "ab", "abc"] {
+        fixture.server.update_documents(vec![fixture.open("a.rs", text)]);
+    }
+    assert_eq!(answer_of(&fixture.rename("a.rs", 0)).unwrap_err(), "not installed");
+    assert_eq!(attempts.load(Ordering::SeqCst), 2);
+}

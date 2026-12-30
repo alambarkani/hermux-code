@@ -87,6 +87,7 @@ impl HermuxApp {
             Command::CloseFolder => {
                 self.save_session();
                 self.folder = None;
+                self.start_language_servers();
                 self.search.search.clear();
                 self.groups.close_diffs_and_settings();
             }
@@ -212,6 +213,8 @@ impl HermuxApp {
             Command::OpenSettings => self.groups.show_settings(),
             Command::OpenSettingsFile => self.open_settings_file(),
             Command::SelectTheme => self.choose_theme(),
+            Command::OpenExtensionsFolder => self.open_extensions_folder(),
+            Command::ReloadExtensions => self.reload_extensions(),
             Command::ShowAbout => self.show_about(),
             Command::GitInitialize
             | Command::GitRefresh

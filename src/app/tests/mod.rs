@@ -1,5 +1,6 @@
 mod driver;
 mod editing;
+mod extensions;
 mod files;
 mod renaming;
 mod screenshots;

@@ -120,6 +120,10 @@ impl ConfigStore {
         self.folder.join("settings.json")
     }
 
+    pub fn extensions_folder(&self) -> PathBuf {
+        self.folder.join("extensions")
+    }
+
     fn session_path(&self) -> PathBuf {
         self.folder.join("session.json")
     }

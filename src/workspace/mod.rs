@@ -13,3 +13,13 @@ pub fn relative_label(root: Option<&Path>, path: &Path) -> String {
         .to_string_lossy()
         .replace('\\', "/")
 }
+
+/// Windows ignores case in paths and accepts both slashes.
+pub fn is_same_path(first: &Path, second: &Path) -> bool {
+    if cfg!(windows) {
+        let normalize = |path: &Path| path.to_string_lossy().replace('/', "\\").to_lowercase();
+        normalize(first) == normalize(second)
+    } else {
+        first == second
+    }
+}

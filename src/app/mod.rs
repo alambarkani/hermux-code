@@ -4,8 +4,10 @@ mod buffer_store;
 pub mod command;
 mod command_handler;
 mod editor_groups;
+mod extension_handler;
 mod file_handler;
 mod action_handler;
+mod language_sync;
 mod layout;
 mod navigation;
 mod open_folder;
@@ -23,12 +25,14 @@ use eframe::egui::{ColorImage, Context, IconData, TextureHandle, TextureOptions,
 use action::Action;
 use buffer_store::BufferStore;
 use editor_groups::EditorGroups;
+use language_sync::DocumentSync;
 use navigation::NavigationHistory;
 use open_folder::OpenFolder;
 use shortcut::KeyPress;
 use symbol_rename::SymbolRename;
 
 use crate::docking::PanelPlacement;
+use crate::extensions::Extension;
 use crate::language::LanguageServers;
 use crate::settings::{ConfigStore, Session, Settings};
 use crate::theme::ColorTheme;
@@ -55,7 +59,9 @@ pub struct HermuxApp {
 
     folder: Option<OpenFolder>,
     buffers: BufferStore,
+    extensions: Vec<Extension>,
     language_servers: LanguageServers,
+    document_sync: DocumentSync,
     groups: EditorGroups,
     history: NavigationHistory,
     closed_files: Vec<PathBuf>,
@@ -97,7 +103,9 @@ impl HermuxApp {
             logo: load_logo(context, icon),
             folder: None,
             buffers: BufferStore::default(),
+            extensions: Vec::new(),
             language_servers: LanguageServers::default(),
+            document_sync: DocumentSync::default(),
             groups: EditorGroups::default(),
             history: NavigationHistory::default(),
             closed_files: Vec::new(),
@@ -122,6 +130,7 @@ impl HermuxApp {
         if let Some(error) = settings_error {
             app.notifications.error(error);
         }
+        app.load_extensions();
         if paths.is_empty() {
             if app.settings.restore_session {
                 app.restore_session();

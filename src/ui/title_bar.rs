@@ -26,6 +26,7 @@ const MENUS: &[Menu] = &[
             &[Command::OpenFile, Command::OpenFolder, Command::OpenRecent],
             &[Command::Save, Command::SaveAs, Command::SaveAll],
             &[Command::OpenSettings, Command::SelectTheme],
+            &[Command::OpenExtensionsFolder, Command::ReloadExtensions],
             &[Command::RevertFile, Command::CloseEditor, Command::CloseFolder],
             &[Command::Exit],
         ],

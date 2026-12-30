@@ -4,6 +4,8 @@ use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, bail};
 
+use crate::process::hide_console_window;
+
 /// Runs `git` in a folder and returns its output as bytes.
 pub fn run_git(root: &Path, arguments: &[&str], input: Option<&str>) -> Result<Vec<u8>> {
     let mut command = Command::new("git");
@@ -33,13 +35,3 @@ pub fn run_git(root: &Path, arguments: &[&str], input: Option<&str>) -> Result<V
     };
     bail!("{message}")
 }
-
-#[cfg(windows)]
-fn hide_console_window(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    command.creation_flags(CREATE_NO_WINDOW);
-}
-
-#[cfg(not(windows))]
-fn hide_console_window(_command: &mut Command) {}

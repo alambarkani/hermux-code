@@ -8,6 +8,7 @@ use crate::editor::document::Document;
 use crate::editor::editing::Indentation;
 use crate::editor::text_file::{self, LoadError};
 use crate::settings::Settings;
+use crate::workspace::is_same_path;
 
 /// All open buffers. A buffer can be shown in several tabs.
 #[derive(Default)]
@@ -82,15 +83,5 @@ impl BufferStore {
             .filter(|buffer| buffer.document.is_dirty())
             .map(|buffer| buffer.id)
             .collect()
-    }
-}
-
-/// Windows ignores case in paths and accepts both slashes.
-pub fn is_same_path(first: &Path, second: &Path) -> bool {
-    if cfg!(windows) {
-        let normalize = |path: &Path| path.to_string_lossy().replace('/', "\\").to_lowercase();
-        normalize(first) == normalize(second)
-    } else {
-        first == second
     }
 }
