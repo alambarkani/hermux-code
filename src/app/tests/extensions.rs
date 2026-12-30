@@ -10,7 +10,7 @@ fn installed_extensions_survive_a_restart_and_broken_ones_are_reported() {
     let mut driver = Driver::new(&[("a.rs", "fn a() {}\n")]);
     driver.install_extension(
         "test",
-        r#"{"name": "Rusty", "languageServers": [{"command": "bin/missing", "languages": {"Rust": "rust"}}]}"#,
+        r#"(name: "Rusty", language_servers: [(command: "bin/missing", languages: {"Rust": "rust"})])"#,
     );
     let texts = |driver: &mut Driver| driver.app().notifications.texts().join("\n");
     assert!(texts(&mut driver).contains("Loaded extensions: Rusty."));
@@ -35,7 +35,7 @@ fn the_side_bar_lists_extensions_with_their_language_servers() {
     assert!(driver.has_label("Open Extensions Folder"));
     driver.install_extension(
         "rusty",
-        r#"{"name": "Rusty", "languageServers": [{"command": "ra", "languages": {"Rust": "rust"}}]}"#,
+        r#"(name: "Rusty", language_servers: [(command: "ra", languages: {"Rust": "rust"})])"#,
     );
     driver.install_extension("odd", "{");
     assert!(driver.has_label("Rusty") && driver.has_label("ra") && driver.has_label("odd"));
@@ -60,7 +60,7 @@ fn gopls_renames_only_the_meant_variable() {
     ]);
     driver.install_extension(
         "test",
-        r#"{"name": "Go", "languageServers": [{"command": "gopls", "languages": {"Go": "go"}}]}"#,
+        r#"(name: "Go", language_servers: [(command: "gopls", languages: {"Go": "go"})])"#,
     );
     driver.open("area.go");
     let rename = |driver: &mut Driver, line, column, name: &str| {

@@ -1,4 +1,4 @@
-//! Extensions are folders with an `extension.json`, which says what they add to the editor.
+//! Extensions are folders with an `extension.ron`, which says what they add to the editor.
 
 mod manifest;
 
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use crate::language::lsp::ServerConfig;
 
-const MANIFEST_NAME: &str = "extension.json";
+const MANIFEST_NAME: &str = "extension.ron";
 
 #[derive(Clone, Debug)]
 pub struct Extension {
@@ -66,6 +66,8 @@ pub fn load_extensions(folder: &Path) -> LoadedExtensions {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn write_extension(folder: &Path, name: &str, manifest: &str) {
@@ -80,14 +82,14 @@ mod tests {
         write_extension(
             folder.path(),
             "rust",
-            r#"{"name": "Rust", "languageServers": [{"command": "ra", "languages": {"Rust": "rust"}}]}"#,
+            r#"(name: "Rust", language_servers: [(command: "ra", languages: {"Rust": "rust"})])"#,
         );
-        write_extension(folder.path(), "empty", r#"{"name": "Empty", "version": "1.0"}"#);
+        write_extension(folder.path(), "empty", r#"(name: "Empty", version: "1.0")"#);
         write_extension(folder.path(), "broken", "{");
         write_extension(
             folder.path(),
             "typo",
-            r#"{"name": "Typo", "languageServers": [{"command": "x", "languages": {"rust": "rust"}}]}"#,
+            r#"(name: "Typo", language_servers: [(command: "x", languages: {"rust": "rust"})])"#,
         );
         fs::create_dir(folder.path().join("no-manifest")).unwrap();
         let loaded = load_extensions(folder.path());
@@ -99,6 +101,31 @@ mod tests {
         let broken: Vec<_> = loaded.broken.iter().map(BrokenExtension::folder_name).collect();
         assert_eq!(broken, ["broken", "typo"]);
         assert!(loaded.broken[1].error.contains("unknown language \"rust\""), "{:?}", loaded.broken);
+    }
+
+    #[test]
+    fn options_for_the_server_keep_their_names_and_types() {
+        let folder = tempfile::tempdir().unwrap();
+        write_extension(
+            folder.path(),
+            "rust",
+            r#"(
+                name: "Rust",
+                // Comments and trailing commas are allowed.
+                language_servers: [(
+                    command: "ra",
+                    languages: {"Rust": "rust"},
+                    initialization_options: {"checkOnSave": false, "cargo": {"features": ["a", "b"]}, "limit": 3},
+                    settings: {"ra": {"target": None}},
+                )],
+            )"#,
+        );
+        let loaded = load_extensions(folder.path());
+        assert!(loaded.broken.is_empty(), "{:?}", loaded.broken);
+        let server = &loaded.extensions[0].language_servers[0];
+        let options = json!({"checkOnSave": false, "cargo": {"features": ["a", "b"]}, "limit": 3});
+        assert_eq!(server.initialization_options, options);
+        assert_eq!(server.settings, json!({"ra": {"target": null}}));
     }
 
     #[test]

@@ -110,9 +110,9 @@ fn screenshots_of_extensions() {
     let mut driver = Driver::new(&[("main.go", "package main\n")]);
     driver.run(Command::ShowExtensions);
     save(&mut driver, "14-no-extensions");
-    let servers = r#""languageServers": [{"command": "gopls", "languages": {"Go": "go"}}]"#;
-    driver.install_extension("go", &format!(r#"{{"name": "Go Tools", "description": "Renames symbols with gopls", {servers}}}"#));
-    driver.install_extension("broken", r#"{"name": 1}"#);
+    let servers = r#"language_servers: [(command: "gopls", languages: {"Go": "go"})]"#;
+    driver.install_extension("go", &format!(r#"(name: "Go Tools", description: "Renames symbols with gopls", {servers})"#));
+    driver.install_extension("broken", r#"(name: 1)"#);
     let row = driver.harness.get_by_label("Go Tools").rect().center();
     driver.harness.hover_at(row);
     driver.step();

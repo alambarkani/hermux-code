@@ -11,7 +11,6 @@ use crate::editor::highlighter::syntax_names;
 use crate::language::lsp::ServerConfig;
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Manifest {
     name: String,
     #[serde(default)]
@@ -21,7 +20,6 @@ struct Manifest {
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct ServerManifest {
     command: String,
     #[serde(default)]
@@ -35,7 +33,7 @@ struct ServerManifest {
 }
 
 pub fn load(path: &Path) -> Result<Extension> {
-    let manifest: Manifest = serde_json::from_str(&fs::read_to_string(path)?)?;
+    let manifest: Manifest = ron::from_str(&fs::read_to_string(path)?)?;
     let known_languages = syntax_names();
     let used_languages = manifest.language_servers.iter().flat_map(|server| server.languages.keys());
     for language in used_languages {
