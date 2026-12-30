@@ -1,0 +1,15 @@
+pub mod file_index;
+pub mod file_operations;
+pub mod file_tree;
+pub mod text_search;
+pub mod watcher;
+
+use std::path::Path;
+
+/// The path shown to people: relative to the workspace and with forward slashes.
+pub fn relative_label(root: Option<&Path>, path: &Path) -> String {
+    root.and_then(|root| path.strip_prefix(root).ok())
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/")
+}

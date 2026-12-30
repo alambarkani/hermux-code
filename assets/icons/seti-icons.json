@@ -1,0 +1,1320 @@
+{
+	"default": "_default",
+	"icons": {
+		"_default": {
+			"glyph": "",
+			"dark": "#d4d7d6",
+			"light": "#bfc2c1"
+		},
+		"_bsl": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_mdo": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_salesforce": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_asm": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_bicep": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_bazel": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_c_1": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_html": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_html_1": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_html_2": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_cpp_1": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_clojure_1": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_coldfusion": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_coffee": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_config": {
+			"glyph": "",
+			"dark": "#6d8086",
+			"light": "#627379"
+		},
+		"_crystal": {
+			"glyph": "",
+			"dark": "#d4d7d6",
+			"light": "#bfc2c1"
+		},
+		"_crystal_embedded": {
+			"glyph": "",
+			"dark": "#d4d7d6",
+			"light": "#bfc2c1"
+		},
+		"_json": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_css": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_csv": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_xls": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_cu_1": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_cake": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_cake_php": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_d": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_word": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_ejs": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_elixir": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_elixir_script": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_elm": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_favicon": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_git": {
+			"glyph": "",
+			"dark": "#41535b",
+			"light": "#3b4b52"
+		},
+		"_go": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_godot": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_godot_1": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_godot_2": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_godot_3": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_gradle": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_grails": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_graphql": {
+			"glyph": "",
+			"dark": "#f55385",
+			"light": "#dd4b78"
+		},
+		"_hacklang": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_haml": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_haskell": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_haxe": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_haxe_1": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_haxe_2": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_haxe_3": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_jade": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_java_1": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_java": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_javascript": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_javascript_1": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_jinja": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_kotlin": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_liquid": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_livescript": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_argdown": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_mustache": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_nim": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_github": {
+			"glyph": "",
+			"dark": "#d4d7d6",
+			"light": "#bfc2c1"
+		},
+		"_notebook": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_nunjucks": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_npm": {
+			"glyph": "",
+			"dark": "#41535b",
+			"light": "#3b4b52"
+		},
+		"_npm_1": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_ocaml": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_odata": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_php": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_pipeline": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_pddl": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_plan": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_happenings": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_prisma": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_puppet": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_purescript": {
+			"glyph": "",
+			"dark": "#d4d7d6",
+			"light": "#bfc2c1"
+		},
+		"_react_1": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_react": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_reasonml": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_rescript": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_rescript_1": {
+			"glyph": "",
+			"dark": "#f55385",
+			"light": "#dd4b78"
+		},
+		"_R": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_html_erb": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_sass": {
+			"glyph": "",
+			"dark": "#f55385",
+			"light": "#dd4b78"
+		},
+		"_spring": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_slim": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_smarty": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_sbt": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_scala": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_ethereum": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_stylus": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_svelte": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_db_1": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_terraform": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_tex_2": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_tex_3": {
+			"glyph": "",
+			"dark": "#d4d7d6",
+			"light": "#bfc2c1"
+		},
+		"_twig": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_typescript_1": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_vala": {
+			"glyph": "",
+			"dark": "#6d8086",
+			"light": "#627379"
+		},
+		"_html_3": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_vue": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_wasm": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_wat": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_prolog": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_zig": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_zip": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_zip_1": {
+			"glyph": "",
+			"dark": "#6d8086",
+			"light": "#627379"
+		},
+		"_wgt": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_illustrator": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_photoshop": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_pdf": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_font": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_image": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_svg": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_sublime": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_video": {
+			"glyph": "",
+			"dark": "#f55385",
+			"light": "#dd4b78"
+		},
+		"_audio": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_svg_1": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_babel": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_bazel_1": {
+			"glyph": "",
+			"dark": "#4d5a5e",
+			"light": "#455155"
+		},
+		"_bower": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_docker_1": {
+			"glyph": "",
+			"dark": "#4d5a5e",
+			"light": "#455155"
+		},
+		"_code-climate": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_eslint": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_eslint_1": {
+			"glyph": "",
+			"dark": "#4d5a5e",
+			"light": "#455155"
+		},
+		"_firebase": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_gitlab": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_javascript_2": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_stylelint": {
+			"glyph": "",
+			"dark": "#d4d7d6",
+			"light": "#bfc2c1"
+		},
+		"_stylelint_1": {
+			"glyph": "",
+			"dark": "#4d5a5e",
+			"light": "#455155"
+		},
+		"_clock_1": {
+			"glyph": "",
+			"dark": "#6d8086",
+			"light": "#627379"
+		},
+		"_lock": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_ignored": {
+			"glyph": "",
+			"dark": "#41535b",
+			"light": "#3b4b52"
+		},
+		"_rust": {
+			"glyph": "",
+			"dark": "#6d8086",
+			"light": "#627379"
+		},
+		"_typescript": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_python": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_less": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_markdown": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_go2": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_c": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_cpp": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_c-sharp": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_ruby": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_swift": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_lua": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_shell": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_powershell": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_windows": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_yml": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_xml": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_db": {
+			"glyph": "",
+			"dark": "#f55385",
+			"light": "#dd4b78"
+		},
+		"_dart": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_perl": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_makefile": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_docker": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_clojure": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_f-sharp": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_julia": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_hex": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_karma": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_info": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_clock": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_maven": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_tsconfig": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_vite": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_json_1": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_jenkins": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_docker_2": {
+			"glyph": "",
+			"dark": "#8dc149",
+			"light": "#7fae42"
+		},
+		"_firefox": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_grunt": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_gulp": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_ionic": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_platformio": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_rollup": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_yarn": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_webpack": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_license": {
+			"glyph": "",
+			"dark": "#cbcb41",
+			"light": "#b7b73b"
+		},
+		"_license_1": {
+			"glyph": "",
+			"dark": "#e37933",
+			"light": "#cc6d2e"
+		},
+		"_license_2": {
+			"glyph": "",
+			"dark": "#cc3e44",
+			"light": "#b8383d"
+		},
+		"_makefile_1": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_makefile_2": {
+			"glyph": "",
+			"dark": "#6d8086",
+			"light": "#627379"
+		},
+		"_makefile_3": {
+			"glyph": "",
+			"dark": "#519aba",
+			"light": "#498ba7"
+		},
+		"_heroku": {
+			"glyph": "",
+			"dark": "#a074c4",
+			"light": "#9068b0"
+		},
+		"_todo": {
+			"glyph": "",
+			"dark": "#d4d7d6",
+			"light": "#bfc2c1"
+		},
+		"_npm_ignored": {
+			"glyph": "",
+			"dark": "#41535b",
+			"light": "#3b4b52"
+		}
+	},
+	"extensions": {
+		"bsl": "_bsl",
+		"mdo": "_mdo",
+		"cls": "_salesforce",
+		"apex": "_salesforce",
+		"asm": "_asm",
+		"s": "_asm",
+		"bicep": "_bicep",
+		"bzl": "_bazel",
+		"bazel": "_bazel",
+		"build": "_bazel",
+		"workspace": "_bazel",
+		"bazelignore": "_bazel",
+		"bazelversion": "_bazel",
+		"h": "_c_1",
+		"aspx": "_html",
+		"ascx": "_html_1",
+		"asax": "_html_2",
+		"master": "_html_2",
+		"hh": "_cpp_1",
+		"hpp": "_cpp_1",
+		"hxx": "_cpp_1",
+		"h++": "_cpp_1",
+		"edn": "_clojure_1",
+		"cfc": "_coldfusion",
+		"cfm": "_coldfusion",
+		"litcoffee": "_coffee",
+		"config": "_config",
+		"cr": "_crystal",
+		"ecr": "_crystal_embedded",
+		"slang": "_crystal_embedded",
+		"cson": "_json",
+		"css.map": "_css",
+		"sss": "_css",
+		"csv": "_csv",
+		"xls": "_xls",
+		"xlsx": "_xls",
+		"cuh": "_cu_1",
+		"hu": "_cu_1",
+		"cake": "_cake",
+		"ctp": "_cake_php",
+		"d": "_d",
+		"doc": "_word",
+		"docx": "_word",
+		"ejs": "_ejs",
+		"ex": "_elixir",
+		"exs": "_elixir_script",
+		"elm": "_elm",
+		"ico": "_favicon",
+		"gitconfig": "_git",
+		"gitkeep": "_git",
+		"gitattributes": "_git",
+		"gitmodules": "_git",
+		"slide": "_go",
+		"article": "_go",
+		"gd": "_godot",
+		"godot": "_godot_1",
+		"tres": "_godot_2",
+		"tscn": "_godot_3",
+		"gradle": "_gradle",
+		"gsp": "_grails",
+		"gql": "_graphql",
+		"graphql": "_graphql",
+		"graphqls": "_graphql",
+		"hack": "_hacklang",
+		"haml": "_haml",
+		"hs": "_haskell",
+		"lhs": "_haskell",
+		"hx": "_haxe",
+		"hxs": "_haxe_1",
+		"hxp": "_haxe_2",
+		"hxml": "_haxe_3",
+		"jade": "_jade",
+		"class": "_java_1",
+		"classpath": "_java",
+		"js.map": "_javascript",
+		"cjs.map": "_javascript",
+		"mjs.map": "_javascript",
+		"spec.js": "_javascript_1",
+		"spec.cjs": "_javascript_1",
+		"spec.mjs": "_javascript_1",
+		"test.js": "_javascript_1",
+		"test.cjs": "_javascript_1",
+		"test.mjs": "_javascript_1",
+		"es": "_javascript",
+		"es5": "_javascript",
+		"es7": "_javascript",
+		"jinja": "_jinja",
+		"jinja2": "_jinja",
+		"kt": "_kotlin",
+		"kts": "_kotlin",
+		"liquid": "_liquid",
+		"ls": "_livescript",
+		"argdown": "_argdown",
+		"ad": "_argdown",
+		"mustache": "_mustache",
+		"stache": "_mustache",
+		"nim": "_nim",
+		"nims": "_nim",
+		"github-issues": "_github",
+		"ipynb": "_notebook",
+		"njk": "_nunjucks",
+		"nunjucks": "_nunjucks",
+		"nunjs": "_nunjucks",
+		"nunj": "_nunjucks",
+		"njs": "_nunjucks",
+		"nj": "_nunjucks",
+		"npm-debug.log": "_npm",
+		"npmignore": "_npm_1",
+		"npmrc": "_npm_1",
+		"ml": "_ocaml",
+		"mli": "_ocaml",
+		"cmx": "_ocaml",
+		"cmxa": "_ocaml",
+		"odata": "_odata",
+		"php.inc": "_php",
+		"pipeline": "_pipeline",
+		"pddl": "_pddl",
+		"plan": "_plan",
+		"happenings": "_happenings",
+		"prisma": "_prisma",
+		"pp": "_puppet",
+		"epp": "_puppet",
+		"purs": "_purescript",
+		"spec.jsx": "_react_1",
+		"test.jsx": "_react_1",
+		"cjsx": "_react",
+		"spec.tsx": "_react_1",
+		"test.tsx": "_react_1",
+		"re": "_reasonml",
+		"res": "_rescript",
+		"resi": "_rescript_1",
+		"r": "_R",
+		"rmd": "_R",
+		"erb": "_html_erb",
+		"erb.html": "_html_erb",
+		"html.erb": "_html_erb",
+		"sass": "_sass",
+		"springbeans": "_spring",
+		"slim": "_slim",
+		"smarty.tpl": "_smarty",
+		"tpl": "_smarty",
+		"sbt": "_sbt",
+		"scala": "_scala",
+		"sol": "_ethereum",
+		"styl": "_stylus",
+		"svelte": "_svelte",
+		"soql": "_db_1",
+		"tf": "_terraform",
+		"tf.json": "_terraform",
+		"tfvars": "_terraform",
+		"tfvars.json": "_terraform",
+		"dtx": "_tex_2",
+		"ins": "_tex_3",
+		"toml": "_config",
+		"twig": "_twig",
+		"spec.ts": "_typescript_1",
+		"test.ts": "_typescript_1",
+		"vala": "_vala",
+		"vapi": "_vala",
+		"component": "_html_3",
+		"vue": "_vue",
+		"wasm": "_wasm",
+		"wat": "_wat",
+		"pro": "_prolog",
+		"zig": "_zig",
+		"jar": "_zip",
+		"zip": "_zip_1",
+		"wgt": "_wgt",
+		"ai": "_illustrator",
+		"psd": "_photoshop",
+		"pdf": "_pdf",
+		"eot": "_font",
+		"ttf": "_font",
+		"woff": "_font",
+		"woff2": "_font",
+		"otf": "_font",
+		"avif": "_image",
+		"gif": "_image",
+		"jpg": "_image",
+		"jpeg": "_image",
+		"png": "_image",
+		"pxm": "_image",
+		"svg": "_svg",
+		"svgx": "_image",
+		"tiff": "_image",
+		"webp": "_image",
+		"sublime-project": "_sublime",
+		"sublime-workspace": "_sublime",
+		"mov": "_video",
+		"ogv": "_video",
+		"webm": "_video",
+		"avi": "_video",
+		"mpg": "_video",
+		"mp4": "_video",
+		"mp3": "_audio",
+		"ogg": "_audio",
+		"wav": "_audio",
+		"flac": "_audio",
+		"3ds": "_svg_1",
+		"3dm": "_svg_1",
+		"stl": "_svg_1",
+		"obj": "_svg_1",
+		"dae": "_svg_1",
+		"babelrc": "_babel",
+		"babelrc.js": "_babel",
+		"babelrc.cjs": "_babel",
+		"bazelrc": "_bazel_1",
+		"bowerrc": "_bower",
+		"dockerignore": "_docker_1",
+		"codeclimate.yml": "_code-climate",
+		"eslintrc": "_eslint",
+		"eslintrc.js": "_eslint",
+		"eslintrc.cjs": "_eslint",
+		"eslintrc.yaml": "_eslint",
+		"eslintrc.yml": "_eslint",
+		"eslintrc.json": "_eslint",
+		"eslintignore": "_eslint_1",
+		"firebaserc": "_firebase",
+		"gitlab-ci.yml": "_gitlab",
+		"jshintrc": "_javascript_2",
+		"jscsrc": "_javascript_2",
+		"stylelintrc": "_stylelint",
+		"stylelintrc.json": "_stylelint",
+		"stylelintrc.yaml": "_stylelint",
+		"stylelintrc.yml": "_stylelint",
+		"stylelintrc.js": "_stylelint",
+		"stylelintignore": "_stylelint_1",
+		"direnv": "_config",
+		"static": "_config",
+		"slugignore": "_config",
+		"tmp": "_clock_1",
+		"htaccess": "_config",
+		"key": "_lock",
+		"cert": "_lock",
+		"cer": "_lock",
+		"crt": "_lock",
+		"pem": "_lock",
+		"ds_store": "_ignored",
+		"rs": "_rust",
+		"js": "_javascript",
+		"mjs": "_javascript",
+		"cjs": "_javascript",
+		"jsx": "_react",
+		"ts": "_typescript",
+		"mts": "_typescript",
+		"cts": "_typescript",
+		"tsx": "_react",
+		"py": "_python",
+		"pyw": "_python",
+		"json": "_json",
+		"jsonc": "_json",
+		"html": "_html_3",
+		"htm": "_html_3",
+		"css": "_css",
+		"scss": "_sass",
+		"less": "_less",
+		"md": "_markdown",
+		"markdown": "_markdown",
+		"go": "_go2",
+		"c": "_c",
+		"cpp": "_cpp",
+		"cc": "_cpp",
+		"cxx": "_cpp",
+		"cs": "_c-sharp",
+		"java": "_java",
+		"php": "_php",
+		"rb": "_ruby",
+		"swift": "_swift",
+		"lua": "_lua",
+		"sh": "_shell",
+		"bash": "_shell",
+		"zsh": "_shell",
+		"ps1": "_powershell",
+		"psm1": "_powershell",
+		"psd1": "_powershell",
+		"bat": "_windows",
+		"cmd": "_windows",
+		"yml": "_yml",
+		"yaml": "_yml",
+		"xml": "_xml",
+		"sql": "_db",
+		"dart": "_dart",
+		"pl": "_perl",
+		"pm": "_perl",
+		"mk": "_makefile",
+		"dockerfile": "_docker",
+		"clj": "_clojure",
+		"fs": "_f-sharp",
+		"groovy": "_grails",
+		"jl": "_julia"
+	},
+	"names": {
+		"mix": "_hex",
+		"karma.conf.js": "_karma",
+		"karma.conf.cjs": "_karma",
+		"karma.conf.mjs": "_karma",
+		"karma.conf.coffee": "_karma",
+		"readme.md": "_info",
+		"readme.txt": "_info",
+		"readme": "_info",
+		"changelog.md": "_clock",
+		"changelog.txt": "_clock",
+		"changelog": "_clock",
+		"changes.md": "_clock",
+		"changes.txt": "_clock",
+		"changes": "_clock",
+		"version.md": "_clock",
+		"version.txt": "_clock",
+		"version": "_clock",
+		"mvnw": "_maven",
+		"pom.xml": "_maven",
+		"tsconfig.json": "_tsconfig",
+		"vite.config.js": "_vite",
+		"vite.config.ts": "_vite",
+		"vite.config.mjs": "_vite",
+		"vite.config.mts": "_vite",
+		"vite.config.cjs": "_vite",
+		"vite.config.cts": "_vite",
+		"swagger.json": "_json_1",
+		"swagger.yml": "_json_1",
+		"swagger.yaml": "_json_1",
+		"mime.types": "_config",
+		"jenkinsfile": "_jenkins",
+		"babel.config.js": "_babel",
+		"babel.config.json": "_babel",
+		"babel.config.cjs": "_babel",
+		"build": "_bazel",
+		"build.bazel": "_bazel",
+		"workspace": "_bazel",
+		"workspace.bazel": "_bazel",
+		"bower.json": "_bower",
+		"docker-healthcheck": "_docker_2",
+		"eslint.config.js": "_eslint",
+		"firebase.json": "_firebase",
+		"geckodriver": "_firefox",
+		"gruntfile.js": "_grunt",
+		"gruntfile.babel.js": "_grunt",
+		"gruntfile.coffee": "_grunt",
+		"gulpfile": "_gulp",
+		"gulpfile.js": "_gulp",
+		"ionic.config.json": "_ionic",
+		"ionic.project": "_ionic",
+		"platformio.ini": "_platformio",
+		"rollup.config.js": "_rollup",
+		"sass-lint.yml": "_sass",
+		"stylelint.config.js": "_stylelint",
+		"stylelint.config.cjs": "_stylelint",
+		"stylelint.config.mjs": "_stylelint",
+		"yarn.clean": "_yarn",
+		"yarn.lock": "_yarn",
+		"webpack.config.js": "_webpack",
+		"webpack.config.cjs": "_webpack",
+		"webpack.config.mjs": "_webpack",
+		"webpack.config.ts": "_webpack",
+		"webpack.config.build.js": "_webpack",
+		"webpack.config.build.cjs": "_webpack",
+		"webpack.config.build.mjs": "_webpack",
+		"webpack.config.build.ts": "_webpack",
+		"webpack.common.js": "_webpack",
+		"webpack.common.cjs": "_webpack",
+		"webpack.common.mjs": "_webpack",
+		"webpack.common.ts": "_webpack",
+		"webpack.dev.js": "_webpack",
+		"webpack.dev.cjs": "_webpack",
+		"webpack.dev.mjs": "_webpack",
+		"webpack.dev.ts": "_webpack",
+		"webpack.prod.js": "_webpack",
+		"webpack.prod.cjs": "_webpack",
+		"webpack.prod.mjs": "_webpack",
+		"webpack.prod.ts": "_webpack",
+		"license": "_license",
+		"licence": "_license",
+		"license.txt": "_license",
+		"licence.txt": "_license",
+		"license.md": "_license",
+		"licence.md": "_license",
+		"copying": "_license",
+		"copying.txt": "_license",
+		"copying.md": "_license",
+		"compiling": "_license_1",
+		"compiling.txt": "_license_1",
+		"compiling.md": "_license_1",
+		"contributing": "_license_2",
+		"contributing.txt": "_license_2",
+		"contributing.md": "_license_2",
+		"qmakefile": "_makefile_1",
+		"omakefile": "_makefile_2",
+		"cmakelists.txt": "_makefile_3",
+		"procfile": "_heroku",
+		"todo": "_todo",
+		"todo.txt": "_todo",
+		"todo.md": "_todo",
+		"npm-debug.log": "_npm_ignored"
+	}
+}

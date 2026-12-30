@@ -1,0 +1,64 @@
+use std::ops::Range;
+use std::path::PathBuf;
+
+use super::command::Command;
+use crate::docking::{DockPanel, Edge, TabDropTarget, TabPosition};
+use crate::editor::buffer::BufferId;
+use crate::git::{FileChange, GitOperation};
+use crate::settings::Settings;
+use crate::theme::ThemeKind;
+
+/// A place in a file. Lines and columns count from zero.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Location {
+    pub line: usize,
+    pub columns: Range<usize>,
+}
+
+/// A request from the interface, carried out after everything has been drawn.
+#[derive(Clone, Debug)]
+pub enum Action {
+    Run(Command),
+    OpenFile {
+        path: PathBuf,
+        location: Option<Location>,
+        /// Previews share one tab until the file is edited or opened for good.
+        is_preview: bool,
+    },
+    OpenFolder(PathBuf),
+    OpenDiff(PathBuf),
+    GoTo(Location),
+    ActivateTab { group: usize, tab: usize },
+    PinTab { group: usize, tab: usize },
+    CloseTab { group: usize, tab: usize },
+    CloseOtherTabs { group: usize, tab: usize },
+    DockTab { from: TabPosition, target: TabDropTarget },
+    DockPanel { panel: DockPanel, edge: Edge },
+    FocusGroup(usize),
+    /// Closes buffers without asking about unsaved changes.
+    DiscardBuffers(Vec<BufferId>),
+    SaveAndClose(Vec<BufferId>),
+    ReloadBuffer(BufferId),
+    OverwriteFile(BufferId),
+    CreateFile { parent: PathBuf, name: String },
+    CreateFolder { parent: PathBuf, name: String },
+    Rename { path: PathBuf, name: String },
+    AskToDelete(PathBuf),
+    Delete(PathBuf),
+    RevealInFileManager(PathBuf),
+    RevealInExplorer(PathBuf),
+    CopyText(String),
+    OpenTerminalIn(PathBuf),
+    Git(GitOperation),
+    AskToDiscard(Vec<FileChange>),
+    DiscardChanges(Vec<FileChange>),
+    AskToReplaceInFiles,
+    ReplaceInFiles,
+    ChangeSettings(Box<Settings>),
+    SetTheme(ThemeKind),
+    SetLanguage(&'static str),
+    ToggleLineEnding,
+    SetIndentation { uses_spaces: bool, width: usize },
+    Quit,
+    SaveAllAndQuit,
+}

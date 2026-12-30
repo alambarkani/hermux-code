@@ -1,0 +1,198 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use anyhow::Result;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+
+use crate::docking::PanelPlacement;
+use crate::editor::editing::Indentation;
+use crate::theme::ThemeKind;
+
+const CONFIG_FOLDER_VARIABLE: &str = "HERMUX_CONFIG_DIR";
+const CONFIG_FOLDER_NAME: &str = "HermuxCode-egui";
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Settings {
+    pub theme: ThemeKind,
+    pub editor_font_size: f32,
+    pub terminal_font_size: f32,
+    pub tab_size: usize,
+    pub insert_spaces: bool,
+    pub detect_indentation: bool,
+    pub minimap: bool,
+    pub breadcrumbs: bool,
+    pub indent_guides: bool,
+    pub auto_save: bool,
+    pub trim_trailing_whitespace: bool,
+    /// Program for new terminals. Empty means the system default.
+    pub terminal_shell: String,
+    pub restore_session: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: ThemeKind::default(),
+            editor_font_size: 14.0,
+            terminal_font_size: 14.0,
+            tab_size: 4,
+            insert_spaces: true,
+            detect_indentation: true,
+            minimap: true,
+            breadcrumbs: true,
+            indent_guides: true,
+            auto_save: false,
+            trim_trailing_whitespace: false,
+            terminal_shell: String::new(),
+            restore_session: true,
+        }
+    }
+}
+
+impl Settings {
+    pub fn indentation(&self) -> Indentation {
+        Indentation {
+            uses_spaces: self.insert_spaces,
+            width: self.tab_size.clamp(1, 16),
+        }
+    }
+
+    fn clamped(mut self) -> Self {
+        self.editor_font_size = self.editor_font_size.clamp(6.0, 60.0);
+        self.terminal_font_size = self.terminal_font_size.clamp(6.0, 60.0);
+        self.tab_size = self.tab_size.clamp(1, 16);
+        self
+    }
+}
+
+/// What was open when the app closed.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Session {
+    pub folder: Option<PathBuf>,
+    pub recent_folders: Vec<PathBuf>,
+    pub open_files: Vec<OpenFile>,
+    pub active_file: Option<PathBuf>,
+    pub is_sidebar_hidden: bool,
+    pub is_panel_visible: bool,
+    pub panel_placement: PanelPlacement,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OpenFile {
+    pub path: PathBuf,
+    pub line: usize,
+}
+
+impl Session {
+    const MAX_RECENT_FOLDERS: usize = 10;
+
+    pub fn remember_folder(&mut self, folder: &Path) {
+        self.recent_folders.retain(|recent| recent != folder);
+        self.recent_folders.insert(0, folder.to_path_buf());
+        self.recent_folders.truncate(Self::MAX_RECENT_FOLDERS);
+        self.folder = Some(folder.to_path_buf());
+    }
+}
+
+/// Reads and writes the JSON files in the user's configuration folder.
+pub struct ConfigStore {
+    folder: PathBuf,
+}
+
+impl ConfigStore {
+    pub fn for_user() -> Self {
+        let folder = std::env::var_os(CONFIG_FOLDER_VARIABLE)
+            .map(PathBuf::from)
+            .or_else(|| Some(dirs::config_dir()?.join(CONFIG_FOLDER_NAME)))
+            .unwrap_or_else(|| PathBuf::from(CONFIG_FOLDER_NAME));
+        Self { folder }
+    }
+
+    #[cfg(test)]
+    pub fn in_folder(folder: PathBuf) -> Self {
+        Self { folder }
+    }
+
+    pub fn settings_path(&self) -> PathBuf {
+        self.folder.join("settings.json")
+    }
+
+    fn session_path(&self) -> PathBuf {
+        self.folder.join("session.json")
+    }
+
+    /// Returns the defaults when the file is missing, and an error message when it is broken.
+    pub fn load_settings(&self) -> (Settings, Option<String>) {
+        match read_json::<Settings>(&self.settings_path()) {
+            Ok(settings) => (settings.unwrap_or_default().clamped(), None),
+            Err(error) => (
+                Settings::default(),
+                Some(format!("Your settings file could not be read, so defaults are used: {error}")),
+            ),
+        }
+    }
+
+    pub fn load_session(&self) -> Session {
+        read_json(&self.session_path()).ok().flatten().unwrap_or_default()
+    }
+
+    pub fn save_settings(&self, settings: &Settings) -> Result<()> {
+        self.write_json(&self.settings_path(), settings)
+    }
+
+    pub fn save_session(&self, session: &Session) -> Result<()> {
+        self.write_json(&self.session_path(), session)
+    }
+
+    fn write_json(&self, path: &Path, value: &impl Serialize) -> Result<()> {
+        fs::create_dir_all(&self.folder)?;
+        fs::write(path, serde_json::to_string_pretty(value)?)?;
+        Ok(())
+    }
+}
+
+fn read_json<T: DeserializeOwned>(path: &Path) -> Result<Option<T>> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(serde_json::from_str(&text)?)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_round_trip_and_fill_in_missing_values() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = ConfigStore {
+            folder: folder.path().join("config"),
+        };
+        assert_eq!(store.load_settings(), (Settings::default(), None));
+        let changed = Settings {
+            theme: ThemeKind::HermuxLight,
+            tab_size: 2,
+            ..Settings::default()
+        };
+        store.save_settings(&changed).unwrap();
+        assert_eq!(store.load_settings(), (changed, None));
+        fs::write(store.settings_path(), r#"{"tabSize": 8, "editorFontSize": 900}"#).unwrap();
+        let (partial, error) = store.load_settings();
+        assert_eq!((partial.tab_size, partial.editor_font_size, error), (8, 60.0, None));
+        fs::write(store.settings_path(), "{").unwrap();
+        assert!(store.load_settings().1.is_some());
+    }
+
+    #[test]
+    fn recent_folders_are_unique_and_newest_first() {
+        let mut session = Session::default();
+        for folder in ["a", "b", "a"] {
+            session.remember_folder(Path::new(folder));
+        }
+        assert_eq!(session.recent_folders, [Path::new("a"), Path::new("b")]);
+    }
+}

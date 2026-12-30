@@ -1,0 +1,171 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command as Process;
+use std::time::{Duration, Instant};
+
+use eframe::egui::{Event, Key, Modifiers, Pos2};
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use tempfile::TempDir;
+
+use crate::app::HermuxApp;
+use crate::app::command::Command;
+use crate::settings::ConfigStore;
+
+const TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Runs the real application without a window, on a folder of its own.
+pub struct Driver {
+    pub harness: Harness<'static, HermuxApp>,
+    pub workspace: TempDir,
+    config: TempDir,
+}
+
+impl Driver {
+    pub fn new(files: &[(&str, &str)]) -> Self {
+        let workspace = tempfile::tempdir().unwrap();
+        for (name, text) in files {
+            let path = workspace.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        let config = tempfile::tempdir().unwrap();
+        let paths = vec![workspace.path().to_path_buf()];
+        let mut driver = Self {
+            harness: start(config.path(), paths),
+            workspace,
+            config,
+        };
+        driver.step();
+        driver
+    }
+
+    /// Closes the application and starts it again with the same configuration.
+    pub fn restart(&mut self) {
+        self.harness.state_mut().save_session();
+        self.harness = start(self.config.path(), Vec::new());
+        self.step();
+    }
+
+    pub fn app(&mut self) -> &mut HermuxApp {
+        self.harness.state_mut()
+    }
+
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.workspace.path().join(name)
+    }
+
+    pub fn read(&self, name: &str) -> String {
+        fs::read_to_string(self.path(name)).unwrap()
+    }
+
+    /// Draws a few frames, enough for actions to show their effect.
+    pub fn step(&mut self) {
+        self.harness.run_steps(4);
+    }
+
+    pub fn wait_until(&mut self, what: &str, done: impl Fn(&HermuxApp) -> bool) {
+        let started = Instant::now();
+        let mut messages: Vec<String> = Vec::new();
+        while !done(self.harness.state()) {
+            for message in self.harness.state().notifications.texts() {
+                if messages.iter().all(|seen| seen != message) {
+                    messages.push(message.to_owned());
+                }
+            }
+            assert!(started.elapsed() < TIMEOUT, "timed out waiting until {what}, messages: {messages:?}");
+            std::thread::sleep(Duration::from_millis(10));
+            self.harness.step();
+        }
+        self.step();
+    }
+
+    pub fn run(&mut self, command: Command) {
+        self.app().run(command);
+        self.step();
+    }
+
+    pub fn open(&mut self, name: &str) {
+        let path = self.path(name);
+        self.app().open_file(&path, None, false);
+        self.step();
+    }
+
+    pub fn press(&mut self, modifiers: Modifiers, key: Key) {
+        self.harness.key_press_modifiers(modifiers, key);
+        self.step();
+    }
+
+    pub fn type_text(&mut self, text: &str) {
+        for character in text.chars() {
+            self.harness.event(Event::Text(character.to_string()));
+        }
+        self.step();
+    }
+
+    pub fn click(&mut self, label: &str) {
+        self.harness.get_by_label(label).click();
+        self.step();
+    }
+
+    /// Presses the mouse button at one point and moves to another without releasing it.
+    pub fn start_drag(&mut self, from: Pos2, to: Pos2) {
+        self.harness.hover_at(from);
+        self.harness.step();
+        self.harness.drag_at(from);
+        self.harness.step();
+        for position in [from.lerp(to, 0.5), to] {
+            self.harness.hover_at(position);
+            self.harness.step();
+        }
+    }
+
+    pub fn drop_at(&mut self, position: Pos2) {
+        self.harness.drop_at(position);
+        self.step();
+    }
+
+    pub fn drag(&mut self, from: Pos2, to: Pos2) {
+        self.start_drag(from, to);
+        self.drop_at(to);
+    }
+
+    pub fn has_label(&self, label: &str) -> bool {
+        self.harness.query_all_by_label(label).next().is_some()
+    }
+
+    /// Text of the active editor.
+    pub fn text(&mut self) -> String {
+        let app = self.app();
+        let id = app.active_buffer_id().expect("an editor is active");
+        app.buffers.get(id).unwrap().document.text()
+    }
+
+    pub fn tab_titles(&mut self) -> Vec<String> {
+        let app = self.app();
+        app.groups
+            .iter()
+            .flat_map(|group| &group.tabs)
+            .filter_map(|tab| Some(app.buffers.get(tab.buffer_id()?)?.document.title()))
+            .collect()
+    }
+
+    pub fn git(&self, arguments: &[&str]) {
+        let output = Process::new("git")
+            .current_dir(self.workspace.path())
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+            .args(arguments)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "git {arguments:?}: {output:?}");
+    }
+}
+
+fn start(config: &Path, paths: Vec<PathBuf>) -> Harness<'static, HermuxApp> {
+    let config = ConfigStore::in_folder(config.to_path_buf());
+    let icon = eframe::icon_data::from_png_bytes(crate::ICON).unwrap_or_default();
+    Harness::builder()
+        .with_size([1440.0, 900.0])
+        .with_step_dt(1.0 / 60.0)
+        .build_eframe(move |creation| HermuxApp::new(&creation.egui_ctx, config, &icon, paths))
+}
