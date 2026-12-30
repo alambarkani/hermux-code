@@ -48,8 +48,8 @@ impl Driver {
     }
 
     /// Adds an extension with this manifest to the configuration.
-    pub fn install_extension(&mut self, manifest: &str) {
-        let folder = self.config.path().join("extensions/test");
+    pub fn install_extension(&mut self, name: &str, manifest: &str) {
+        let folder = self.config.path().join("extensions").join(name);
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("extension.json"), manifest).unwrap();
         self.run(Command::ReloadExtensions);

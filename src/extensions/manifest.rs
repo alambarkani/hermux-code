@@ -15,6 +15,8 @@ use crate::language::lsp::ServerConfig;
 struct Manifest {
     name: String,
     #[serde(default)]
+    description: String,
+    #[serde(default)]
     language_servers: Vec<ServerManifest>,
 }
 
@@ -54,5 +56,10 @@ pub fn load(path: &Path) -> Result<Extension> {
             extension_folder: folder.to_path_buf(),
         })
         .collect();
-    Ok(Extension { name: manifest.name, language_servers })
+    Ok(Extension {
+        name: manifest.name,
+        description: manifest.description,
+        manifest_path: path.to_path_buf(),
+        language_servers,
+    })
 }

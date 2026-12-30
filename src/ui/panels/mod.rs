@@ -1,9 +1,10 @@
 pub mod explorer;
+pub mod extensions;
 pub mod search;
 pub mod source_control;
 pub mod terminal;
 
-use eframe::egui::{Align, Layout, RichText, Ui, vec2};
+use eframe::egui::{Align, Layout, Rect, RichText, Ui, UiBuilder, vec2};
 
 use super::{fonts, style};
 use crate::theme::ColorTheme;
@@ -24,4 +25,21 @@ pub fn header(ui: &mut Ui, theme: &ColorTheme, title: &str, buttons: impl FnOnce
             buttons(ui);
         });
     });
+}
+
+pub fn row_buttons(ui: &mut Ui, rect: Rect) -> Ui {
+    let mut buttons = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
+    buttons.spacing_mut().item_spacing.x = 0.0;
+    buttons
+}
+
+pub fn hint(ui: &mut Ui, theme: &ColorTheme, text: &str) {
+    ui.horizontal(|ui| {
+        ui.add_space(12.0);
+        ui.vertical(|ui| {
+            ui.set_width(ui.available_width() - 12.0);
+            ui.label(RichText::new(text).color(theme.color("descriptionForeground")));
+        });
+    });
+    ui.add_space(8.0);
 }

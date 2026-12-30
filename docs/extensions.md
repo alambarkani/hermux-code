@@ -1,12 +1,14 @@
 # Extensions
 
-An extension is a folder with an `extension.json`. Put it into the `extensions` folder of the configuration, which **Extensions: Open Extensions Folder** in the command palette opens, and run **Extensions: Reload Extensions**.
+An extension is a folder with an `extension.json`. Put it into the `extensions` folder of the configuration, which **Extensions: Open Extensions Folder** in the command palette opens, and run **Extensions: Reload Extensions**. The Extensions view in the side bar (`Ctrl+Shift+X`) has buttons for both, and lists what is installed or could not be loaded.
 
 ```text
 %APPDATA%\HermuxCode-egui\extensions
 └── go
     └── extension.json
 ```
+
+The manifest needs a `name` and can have a `description`.
 
 Extensions start programs with your permissions, so only install ones that you trust. The editor never loads extensions from the folder that you are working on.
 

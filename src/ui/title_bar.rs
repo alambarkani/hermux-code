@@ -54,7 +54,7 @@ const MENUS: &[Menu] = &[
         "View",
         &[
             &[Command::CommandPalette],
-            &[Command::ShowExplorer, Command::FindInFiles, Command::ShowSourceControl],
+            &[Command::ShowExplorer, Command::FindInFiles, Command::ShowSourceControl, Command::ShowExtensions],
             &[Command::ToggleSidebar, Command::TogglePanel],
             &[Command::SplitEditor, Command::SplitEditorDown],
             &[Command::ToggleMinimap, Command::ToggleBreadcrumbs],

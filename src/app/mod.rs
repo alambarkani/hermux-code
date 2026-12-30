@@ -32,7 +32,7 @@ use shortcut::KeyPress;
 use symbol_rename::SymbolRename;
 
 use crate::docking::PanelPlacement;
-use crate::extensions::Extension;
+use crate::extensions::LoadedExtensions;
 use crate::language::LanguageServers;
 use crate::settings::{ConfigStore, Session, Settings};
 use crate::theme::ColorTheme;
@@ -40,6 +40,7 @@ use crate::ui::activity_bar::SideView;
 use crate::ui::dialog::Dialog;
 use crate::ui::notifications::Notifications;
 use crate::ui::panels::explorer::ExplorerPanel;
+use crate::ui::panels::extensions::ExtensionsPanel;
 use crate::ui::panels::search::SearchPanel;
 use crate::ui::panels::source_control::SourceControlPanel;
 use crate::ui::panels::terminal::TerminalPanel;
@@ -59,7 +60,7 @@ pub struct HermuxApp {
 
     folder: Option<OpenFolder>,
     buffers: BufferStore,
-    extensions: Vec<Extension>,
+    extensions: LoadedExtensions,
     language_servers: LanguageServers,
     document_sync: DocumentSync,
     groups: EditorGroups,
@@ -73,6 +74,7 @@ pub struct HermuxApp {
     explorer: ExplorerPanel,
     search: SearchPanel,
     source_control: SourceControlPanel,
+    extensions_panel: ExtensionsPanel,
     terminals: TerminalPanel,
 
     quick_input: Option<QuickInput>,
@@ -103,7 +105,7 @@ impl HermuxApp {
             logo: load_logo(context, icon),
             folder: None,
             buffers: BufferStore::default(),
-            extensions: Vec::new(),
+            extensions: LoadedExtensions::default(),
             language_servers: LanguageServers::default(),
             document_sync: DocumentSync::default(),
             groups: EditorGroups::default(),
@@ -116,6 +118,7 @@ impl HermuxApp {
             explorer: ExplorerPanel::default(),
             search: SearchPanel::default(),
             source_control: SourceControlPanel::default(),
+            extensions_panel: ExtensionsPanel::default(),
             terminals: TerminalPanel::default(),
             quick_input: None,
             symbol_rename: None,

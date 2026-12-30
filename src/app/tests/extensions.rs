@@ -1,12 +1,15 @@
-use eframe::egui::{Key, Modifiers};
+use eframe::egui::{Key, Modifiers, Role};
+use egui_kittest::kittest::Queryable;
 
 use super::driver::Driver;
 use super::renaming::{start_rename, submit};
+use crate::ui::activity_bar::SideView;
 
 #[test]
 fn installed_extensions_survive_a_restart_and_broken_ones_are_reported() {
     let mut driver = Driver::new(&[("a.rs", "fn a() {}\n")]);
     driver.install_extension(
+        "test",
         r#"{"name": "Rusty", "languageServers": [{"command": "bin/missing", "languages": {"Rust": "rust"}}]}"#,
     );
     let texts = |driver: &mut Driver| driver.app().notifications.texts().join("\n");
@@ -19,9 +22,32 @@ fn installed_extensions_survive_a_restart_and_broken_ones_are_reported() {
     driver.wait_until("the missing program is reported", |app| {
         app.symbol_rename.as_ref().is_some_and(|rename| rename.error() == Some("The language server bin/missing is not installed."))
     });
-    driver.install_extension("{");
+    driver.install_extension("test", "{");
     assert!(texts(&mut driver).contains("could not be loaded"));
     assert!(driver.app().language_servers.for_language("Rust").is_none());
+}
+
+#[test]
+fn the_side_bar_lists_extensions_with_their_language_servers() {
+    let mut driver = Driver::new(&[("a.rs", "fn a() {}\n")]);
+    driver.press(Modifiers::CTRL | Modifiers::SHIFT, Key::X);
+    assert_eq!(driver.app().side_view, SideView::Extensions);
+    assert!(driver.has_label("Open Extensions Folder"));
+    driver.install_extension(
+        "rusty",
+        r#"{"name": "Rusty", "languageServers": [{"command": "ra", "languages": {"Rust": "rust"}}]}"#,
+    );
+    driver.install_extension("odd", "{");
+    assert!(driver.has_label("Rusty") && driver.has_label("ra") && driver.has_label("odd"));
+    driver.click("Rusty");
+    assert!(!driver.has_label("ra"));
+    driver.click("Rusty");
+    assert!(driver.has_label("ra"));
+    driver.click("odd");
+    assert_eq!(driver.text(), "{");
+    driver.harness.get_by_role_and_label(Role::Tab, "Extensions").click();
+    driver.step();
+    assert!(!driver.has_label("Rusty"));
 }
 
 #[test]
@@ -33,6 +59,7 @@ fn gopls_renames_only_the_meant_variable() {
         ("main.go", "package main\r\n\r\nfunc main() {\r\n\tsize := 3\r\n\t/* 😀 */ println(Area(size))\r\n}\r\n"),
     ]);
     driver.install_extension(
+        "test",
         r#"{"name": "Go", "languageServers": [{"command": "gopls", "languages": {"Go": "go"}}]}"#,
     );
     driver.open("area.go");

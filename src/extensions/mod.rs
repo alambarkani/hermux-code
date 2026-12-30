@@ -12,14 +12,37 @@ const MANIFEST_NAME: &str = "extension.json";
 #[derive(Clone, Debug)]
 pub struct Extension {
     pub name: String,
+    /// Empty if the extension does not describe itself.
+    pub description: String,
+    pub manifest_path: PathBuf,
     pub language_servers: Vec<ServerConfig>,
 }
 
-/// Everything found in the extensions folder. Broken extensions become problems to show.
+#[derive(Clone, Debug)]
+pub struct BrokenExtension {
+    pub manifest_path: PathBuf,
+    pub error: String,
+}
+
+impl BrokenExtension {
+    /// The name in the manifest may be what could not be read.
+    pub fn folder_name(&self) -> String {
+        let folder = self.manifest_path.parent().and_then(Path::file_name);
+        folder.unwrap_or_default().to_string_lossy().into_owned()
+    }
+}
+
+/// Everything found in the extensions folder.
 #[derive(Debug, Default)]
 pub struct LoadedExtensions {
     pub extensions: Vec<Extension>,
-    pub problems: Vec<String>,
+    pub broken: Vec<BrokenExtension>,
+}
+
+impl LoadedExtensions {
+    pub fn is_empty(&self) -> bool {
+        self.extensions.is_empty() && self.broken.is_empty()
+    }
 }
 
 /// Loads every extension in alphabetical order of their folders. A missing folder has none.
@@ -35,7 +58,7 @@ pub fn load_extensions(folder: &Path) -> LoadedExtensions {
     for path in manifests {
         match manifest::load(&path) {
             Ok(extension) => loaded.extensions.push(extension),
-            Err(error) => loaded.problems.push(format!("{} could not be loaded: {error}", path.display())),
+            Err(error) => loaded.broken.push(BrokenExtension { error: error.to_string(), manifest_path: path }),
         }
     }
     loaded
@@ -73,13 +96,13 @@ mod tests {
         let server = &loaded.extensions[1].language_servers[0];
         assert_eq!((server.command.as_str(), server.languages["Rust"].as_str()), ("ra", "rust"));
         assert_eq!(server.extension_folder, folder.path().join("rust"));
-        assert_eq!(loaded.problems.len(), 2);
-        assert!(loaded.problems[1].contains("unknown language \"rust\""), "{:?}", loaded.problems);
+        let broken: Vec<_> = loaded.broken.iter().map(BrokenExtension::folder_name).collect();
+        assert_eq!(broken, ["broken", "typo"]);
+        assert!(loaded.broken[1].error.contains("unknown language \"rust\""), "{:?}", loaded.broken);
     }
 
     #[test]
     fn a_missing_folder_has_no_extensions() {
-        let loaded = load_extensions(Path::new("does/not/exist"));
-        assert!(loaded.extensions.is_empty() && loaded.problems.is_empty());
+        assert!(load_extensions(Path::new("does/not/exist")).is_empty());
     }
 }

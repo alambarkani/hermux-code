@@ -179,6 +179,7 @@ impl HermuxApp {
                 let repository = self.folder.as_ref().map(|folder| &folder.repository);
                 self.source_control.show(ui, theme, repository, actions);
             }
+            SideView::Extensions => self.extensions_panel.show(ui, theme, &self.extensions, actions),
         }
     }
 

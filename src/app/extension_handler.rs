@@ -9,19 +9,21 @@ use crate::language::lsp::LspServer;
 
 impl HermuxApp {
     pub(super) fn load_extensions(&mut self) {
-        let loaded = load_extensions(&self.config.extensions_folder());
-        for problem in loaded.problems {
-            self.notifications.error(problem);
+        self.extensions = load_extensions(&self.config.extensions_folder());
+        for broken in &self.extensions.broken {
+            let name = broken.folder_name();
+            self.notifications.error(format!("The extension {name} could not be loaded: {}", broken.error));
         }
-        self.extensions = loaded.extensions;
         self.start_language_servers();
     }
 
     pub(super) fn reload_extensions(&mut self) {
         self.load_extensions();
-        let names: Vec<&str> = self.extensions.iter().map(|extension| extension.name.as_str()).collect();
-        let message = if names.is_empty() {
+        let names: Vec<&str> = self.extensions.extensions.iter().map(|extension| extension.name.as_str()).collect();
+        let message = if self.extensions.is_empty() {
             format!("There are no extensions in {}.", self.config.extensions_folder().display())
+        } else if names.is_empty() {
+            return;
         } else {
             format!("Loaded extensions: {}.", names.join(", "))
         };
@@ -43,7 +45,7 @@ impl HermuxApp {
     pub(super) fn start_language_servers(&mut self) {
         let root = self.root().map(Path::to_path_buf);
         let mut servers = LanguageServers::default();
-        for config in self.extensions.iter().flat_map(|extension| &extension.language_servers) {
+        for config in self.extensions.extensions.iter().flat_map(|extension| &extension.language_servers) {
             servers.register(Arc::new(LspServer::new(config.clone(), root.clone())));
         }
         self.language_servers = servers;

@@ -139,6 +139,7 @@ impl HermuxApp {
             Command::CommandPalette => self.quick_input = Some(QuickInput::anything(">")),
             Command::ShowExplorer => self.show_side_view(SideView::Explorer),
             Command::ShowSourceControl => self.show_side_view(SideView::SourceControl),
+            Command::ShowExtensions => self.show_side_view(SideView::Extensions),
             Command::ToggleSidebar => self.is_sidebar_visible = !self.is_sidebar_visible,
             Command::TogglePanel => self.toggle_panel(),
             Command::MoveSidebarLeft => self.panel_placement.dock(DockPanel::SideBar, Edge::Left),

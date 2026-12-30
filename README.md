@@ -18,7 +18,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - Explorer that creates, renames and deletes files (into the Recycle Bin) and follows changes on disk
 - Quick open (`Ctrl+P`), command palette (`Ctrl+Shift+P`), symbols (`Ctrl+Shift+O`), search and replace in files
 - Git: changes, staging, commits, branches, pull, push, change markers and side-by-side comparison
-- Extensions that connect [language servers](docs/extensions.md), used to rename symbols (`F2`)
+- Extensions that connect [language servers](docs/extensions.md), used to rename symbols (`F2`), listed in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
 
 It has no debugger, notebooks or autocomplete, and comes without any language servers.

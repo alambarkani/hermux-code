@@ -1,8 +1,6 @@
-use eframe::egui::{
-    Align, Id, Key, Layout, Modifiers, Popup, RichText, ScrollArea, TextEdit, Ui, UiBuilder, vec2,
-};
+use eframe::egui::{Id, Key, Modifiers, Popup, RichText, ScrollArea, TextEdit, Ui, vec2};
 
-use super::header;
+use super::{header, hint, row_buttons};
 use crate::app::action::Action;
 use crate::app::command::Command;
 use crate::git::{ChangeKind, FileChange, GitOperation, GitRepository, GitStatus};
@@ -235,21 +233,4 @@ fn highlight_deleted(name: &str, kind: ChangeKind, color: eframe::egui::Color32)
         job.sections[0].format.strikethrough = eframe::egui::Stroke::new(1.0, color);
     }
     job
-}
-
-fn row_buttons(ui: &mut Ui, rect: eframe::egui::Rect) -> Ui {
-    let mut buttons = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
-    buttons.spacing_mut().item_spacing.x = 0.0;
-    buttons
-}
-
-fn hint(ui: &mut Ui, theme: &ColorTheme, text: &str) {
-    ui.horizontal(|ui| {
-        ui.add_space(12.0);
-        ui.vertical(|ui| {
-            ui.set_width(ui.available_width() - 12.0);
-            ui.label(RichText::new(text).color(theme.color("descriptionForeground")));
-        });
-    });
-    ui.add_space(8.0);
 }

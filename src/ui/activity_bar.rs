@@ -14,6 +14,7 @@ pub enum SideView {
     Explorer,
     Search,
     SourceControl,
+    Extensions,
 }
 
 /// Draws the icons that switch the side bar. `active` is `None` while the side bar is hidden.
@@ -29,6 +30,7 @@ pub fn show(ui: &mut Ui, theme: &ColorTheme, active: Option<SideView>, change_co
             Command::ShowSourceControl,
             change_count,
         ),
+        (SideView::Extensions, icons::EXTENSIONS, "Extensions", Command::ShowExtensions, 0),
     ];
     for (view, icon, name, command, badge) in views {
         let is_active = active == Some(view);
