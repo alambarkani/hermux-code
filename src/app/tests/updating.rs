@@ -4,17 +4,13 @@ use super::driver::Driver;
 use crate::app::action::AfterQuitting;
 use crate::app::command::Command;
 use crate::updater::UpdateState;
-use crate::updater::tests::{manifest, packed, updater_for};
+use crate::updater::tests::{updater_for, valid_release};
 
 /// Lets the application find version 9.0.0. The program is in the returned folder.
 pub fn offer_update(driver: &mut Driver) -> TempDir {
     let folder = tempfile::tempdir().unwrap();
-    let package = packed("new program");
-    let files = vec![
-        ("latest/download/latest.json", manifest("9.0.0", &package)),
-        ("download/v9.0.0/p.gz", package),
-    ];
-    driver.app().updater = updater_for(folder.path(), files, || {});
+    let release = valid_release("9.0.0", "new program");
+    driver.app().updater = updater_for(folder.path(), release, || {});
     folder
 }
 

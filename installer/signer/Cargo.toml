@@ -1,0 +1,13 @@
+[package]
+name = "release-signer"
+version = "0.1.0"
+edition = "2024"
+description = "Creates the key for HermuxCode updates and signs releases with it"
+publish = false
+
+[dependencies]
+anyhow = "1"
+minisign = "0.11"
+
+[dev-dependencies]
+tempfile = "3"

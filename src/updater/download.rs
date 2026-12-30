@@ -6,29 +6,46 @@ use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use super::release::{Release, ReleaseSource};
+use super::signature;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
-const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
+/// For the release information and its signature.
+const MAX_INFORMATION_BYTES: u64 = 64 * 1024;
 const MAX_PACKAGE_BYTES: u64 = 256 * 1024 * 1024;
 const CHUNK_BYTES: usize = 64 * 1024;
 
 impl ReleaseSource {
     pub fn find_newer_release(&self) -> Result<Option<Release>, String> {
-        let response = match self.agent().get(self.manifest_url()).call() {
-            // Nothing has been published yet.
+        // Without a manifest, nothing has been published yet.
+        let Some(manifest) = self.read_if_published(&self.manifest_url())? else {
+            return Ok(None);
+        };
+        let release = Release::parse(&manifest)?;
+        if release.version <= self.current_version {
+            return Ok(None);
+        }
+        // The manifest contains the checksum of the package, so its signature covers both.
+        let signature = self
+            .read_if_published(&self.signature_url(&release))?
+            .ok_or("The update is not signed.")?;
+        signature::verify(&manifest, &String::from_utf8_lossy(&signature), &self.public_key)?;
+        Ok(Some(release))
+    }
+
+    fn read_if_published(&self, url: &str) -> Result<Option<Vec<u8>>, String> {
+        let response = match self.agent().get(url).call() {
             Err(ureq::Error::StatusCode(404)) => return Ok(None),
             response => response.map_err(|error| error.to_string())?,
         };
-        let mut manifest = Vec::new();
+        let mut content = Vec::new();
         response
             .into_body()
             .into_reader()
-            .take(MAX_MANIFEST_BYTES)
-            .read_to_end(&mut manifest)
+            .take(MAX_INFORMATION_BYTES)
+            .read_to_end(&mut content)
             .map_err(|error| error.to_string())?;
-        let release = Release::parse(&manifest)?;
-        Ok((release.version > self.current_version).then_some(release))
+        Ok(Some(content))
     }
 
     /// Returns the package after comparing it with its checksum. Reports progress from 0 to 1.

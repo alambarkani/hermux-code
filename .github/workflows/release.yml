@@ -12,16 +12,24 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compare the tag with the version in Cargo.toml
         shell: pwsh
         run: |
-          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          $packages = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages
+          $version = ($packages | Where-Object name -eq "hermux-code").version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME, but the version is $version." }
-      - run: cargo test --locked
+      - run: cargo test --workspace --locked
       - run: dotnet tool install --global wix --version 5.0.2
       - run: ./installer/build.ps1
         shell: pwsh
+      - run: cargo build --release --locked --package release-signer
+      # A step of its own, so that nothing that is compiled can read the key.
+      - name: Sign
+        env:
+          HERMUX_SIGNING_KEY: ${{ secrets.HERMUX_SIGNING_KEY }}
+          HERMUX_SIGNING_PASSWORD: ${{ secrets.HERMUX_SIGNING_PASSWORD }}
+        run: target/release/release-signer.exe sign target/release-files/latest.json
       - name: Publish
         shell: pwsh
         env:

@@ -1,6 +1,8 @@
 use semver::Version;
 use serde::Deserialize;
 
+use super::signature::OFFICIAL_PUBLIC_KEY;
+
 /// Where test builds look for releases, set while compiling. A variable that is read while
 /// running would let other programs choose what gets installed.
 const TEST_RELEASES_URL: Option<&str> = option_env!("HERMUX_RELEASES_URL");
@@ -35,6 +37,8 @@ impl Release {
 pub struct ReleaseSource {
     pub url: String,
     pub current_version: Version,
+    /// Releases have to be signed with the private key that belongs to it.
+    pub public_key: String,
 }
 
 impl ReleaseSource {
@@ -42,6 +46,7 @@ impl ReleaseSource {
         Self {
             url: TEST_RELEASES_URL.unwrap_or(OFFICIAL_RELEASES_URL).to_owned(),
             current_version: Version::parse(env!("CARGO_PKG_VERSION")).expect("Cargo only accepts valid versions"),
+            public_key: OFFICIAL_PUBLIC_KEY.to_owned(),
         }
     }
 
@@ -51,6 +56,10 @@ impl ReleaseSource {
 
     pub fn manifest_url(&self) -> String {
         format!("{}/latest/download/{MANIFEST_NAME}", self.url)
+    }
+
+    pub fn signature_url(&self, release: &Release) -> String {
+        format!("{}/download/v{}/{MANIFEST_NAME}.minisig", self.url, release.version)
     }
 
     pub fn package_url(&self, release: &Release) -> String {

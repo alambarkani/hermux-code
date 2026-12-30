@@ -1,6 +1,7 @@
 <#
 Builds everything that belongs to a release into target/release-files:
 the installer, the compressed program for updates and latest.json, which announces the version.
+Installed copies only accept the update after latest.json was signed, see installer/signer.
 Needs the WiX Toolset: dotnet tool install --global wix --version 5.0.2
 #>
 $ErrorActionPreference = 'Stop'
@@ -21,7 +22,7 @@ Push-Location $root
 try {
     $metadata = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
     Assert-Success 'Reading Cargo.toml'
-    $version = $metadata.packages[0].version
+    $version = ($metadata.packages | Where-Object name -eq 'hermux-code').version
     cargo build --release --locked
     Assert-Success 'The build'
 

@@ -3,6 +3,7 @@
 mod download;
 mod installation;
 mod release;
+mod signature;
 #[cfg(test)]
 pub mod tests;
 

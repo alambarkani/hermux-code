@@ -13,12 +13,34 @@ Installed copies ask GitHub for a new version at startup and every six hours, wh
 How it works:
 
 1. The program reads `latest.json` from the latest release, with the newest version and the name, size and checksum of its package.
-2. It downloads the package and compares it with the size and the checksum.
-3. It renames the running program to `*.old`, puts the new one in its place, and removes the old one at a later start.
+2. It checks the signature in `latest.json.minisig` with the public key that is built into it, and refuses releases without a valid one.
+3. It downloads the package and compares it with the size and the checksum.
+4. It renames the running program to `*.old`, puts the new one in its place, and removes the old one at a later start.
 
-The checksum notices damaged downloads. It does not protect against somebody who can publish releases in the repository.
+Somebody who can publish releases in the repository, but does not have the private key, therefore cannot send updates to installed copies. Version 0.1.0 does not check signatures yet.
 
 Copies that were not installed, such as those built by Cargo, never replace themselves.
+
+## The key for updates
+
+This is needed once, before the first signed release:
+
+1. Create the key and choose its password:
+
+   ```powershell
+   cargo run --release --package release-signer -- create-key "$HOME\.hermux\update.key"
+   ```
+
+2. Let the release workflow use it. The second command asks for the password:
+
+   ```powershell
+   Get-Content -Raw "$HOME\.hermux\update.key" | gh secret set HERMUX_SIGNING_KEY
+   gh secret set HERMUX_SIGNING_PASSWORD
+   ```
+
+3. Commit `installer/update-key.pub`.
+
+Keep a copy of the private key and the password somewhere safe, and never commit them. Installed copies only accept updates that are signed with this key. Without it, everybody has to run a new installer.
 
 ## Publishing a version
 
@@ -30,7 +52,7 @@ Copies that were not installed, such as those built by Cargo, never replace them
    git push origin main v0.2.0
    ```
 
-The workflow in `.github/workflows/release.yml` then runs the tests, builds the files and publishes the release. The version must be higher than the last one, because installed copies only move forward.
+The workflow in `.github/workflows/release.yml` then runs the tests, builds and signs the files, and publishes the release. The version must be higher than the last one, because installed copies only move forward.
 
 To build the same files on your computer, into `target\release-files`:
 
