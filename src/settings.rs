@@ -29,6 +29,7 @@ pub struct Settings {
     /// Program for new terminals. Empty means the system default.
     pub terminal_shell: String,
     pub restore_session: bool,
+    pub check_for_updates: bool,
 }
 
 impl Default for Settings {
@@ -47,6 +48,7 @@ impl Default for Settings {
             trim_trailing_whitespace: false,
             terminal_shell: String::new(),
             restore_session: true,
+            check_for_updates: true,
         }
     }
 }

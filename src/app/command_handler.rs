@@ -216,6 +216,7 @@ impl HermuxApp {
             Command::SelectTheme => self.choose_theme(),
             Command::OpenExtensionsFolder => self.open_extensions_folder(),
             Command::ReloadExtensions => self.reload_extensions(),
+            Command::CheckForUpdates => self.check_for_updates(),
             Command::ShowAbout => self.show_about(),
             Command::GitInitialize
             | Command::GitRefresh

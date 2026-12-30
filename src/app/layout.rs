@@ -155,6 +155,7 @@ impl HermuxApp {
             theme: &self.theme,
             repository: self.folder.as_ref().map(|folder| &folder.repository),
             buffer: self.active_buffer_id().and_then(|id| self.buffers.get(id)),
+            update: self.updater.state(),
             pending_shortcut: self.pending_key.map(|key| key.label()),
         }
         .show(ui, &mut self.actions);

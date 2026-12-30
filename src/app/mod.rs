@@ -13,6 +13,7 @@ mod navigation;
 mod open_folder;
 mod shortcut;
 mod symbol_rename;
+mod update_handler;
 #[cfg(test)]
 mod tests;
 mod workspace_edit;
@@ -22,7 +23,7 @@ use std::time::Instant;
 
 use eframe::egui::{ColorImage, Context, IconData, TextureHandle, TextureOptions, Ui, ViewportCommand};
 
-use action::Action;
+use action::{Action, AfterQuitting};
 use buffer_store::BufferStore;
 use editor_groups::EditorGroups;
 use language_sync::DocumentSync;
@@ -46,6 +47,7 @@ use crate::ui::panels::source_control::SourceControlPanel;
 use crate::ui::panels::terminal::TerminalPanel;
 use crate::ui::quick_input::QuickInput;
 use crate::ui::{fonts, style};
+use crate::updater::Updater;
 
 /// The whole application. Panels only record [`Action`]s, which are carried out here
 /// once a frame has been drawn.
@@ -85,6 +87,8 @@ pub struct HermuxApp {
     actions: Vec<Action>,
     session_saved_at: Instant,
     may_close: bool,
+    after_quitting: AfterQuitting,
+    updater: Updater,
 }
 
 impl HermuxApp {
@@ -128,6 +132,11 @@ impl HermuxApp {
             actions: Vec::new(),
             session_saved_at: Instant::now(),
             may_close: false,
+            after_quitting: AfterQuitting::StayClosed,
+            updater: Updater::for_this_copy({
+                let context = context.clone();
+                move || context.request_repaint()
+            }),
             session,
         };
         if let Some(error) = settings_error {
@@ -223,6 +232,9 @@ impl eframe::App for HermuxApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_session();
+        if self.after_quitting == AfterQuitting::Restart {
+            self.start_again();
+        }
     }
 }
 

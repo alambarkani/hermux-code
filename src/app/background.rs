@@ -6,7 +6,7 @@ use std::time::Duration;
 use eframe::egui::ViewportCommand;
 
 use super::HermuxApp;
-use super::action::Action;
+use super::action::{Action, AfterQuitting};
 use super::editor_groups::TabContent;
 use super::navigation::Place;
 use crate::editor::text_file;
@@ -43,6 +43,7 @@ impl HermuxApp {
         }
         self.sync_settled_documents();
         self.poll_symbol_rename();
+        self.poll_updates();
         self.update_change_markers();
         self.update_diffs();
         self.pin_edited_previews();
@@ -253,12 +254,16 @@ impl HermuxApp {
         if !self.context.input(|input| input.viewport().close_requested()) || self.may_close {
             return;
         }
-        let unsaved = self.buffers.unsaved();
-        if unsaved.is_empty() {
-            return;
+        if !self.buffers.unsaved().is_empty() {
+            self.context.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.ask_to_save_before_quitting(AfterQuitting::StayClosed);
         }
-        self.context.send_viewport_cmd(ViewportCommand::CancelClose);
-        let names: Vec<String> = unsaved
+    }
+
+    pub(super) fn ask_to_save_before_quitting(&mut self, next: AfterQuitting) {
+        let names: Vec<String> = self
+            .buffers
+            .unsaved()
             .iter()
             .filter_map(|id| Some(self.buffers.get(*id)?.document.title()))
             .collect();
@@ -266,9 +271,9 @@ impl HermuxApp {
             title: "Save your changes before closing?".to_owned(),
             detail: format!("Unsaved changes will be lost: {}", names.join(", ")),
             choices: vec![
-                DialogChoice::new("Save All", Action::SaveAllAndQuit),
+                DialogChoice::new("Save All", Action::SaveAllAndQuit(next)),
                 DialogChoice::cancel(),
-                DialogChoice::new("Don't Save", Action::Quit),
+                DialogChoice::new("Don't Save", Action::Quit(next)),
             ],
         });
     }

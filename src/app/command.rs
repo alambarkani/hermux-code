@@ -131,6 +131,7 @@ commands! {
     SelectTheme: Window, "Preferences: Color Theme", [after_ctrl_k(ctrl(Key::T))];
     OpenExtensionsFolder: Window, "Extensions: Open Extensions Folder", [];
     ReloadExtensions: Window, "Extensions: Reload Extensions", [];
+    CheckForUpdates: Window, "Help: Check for Updates…", [];
     ShowAbout: Window, "Help: About", [];
 }
 

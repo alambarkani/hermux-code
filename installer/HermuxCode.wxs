@@ -1,0 +1,57 @@
+<!-- Installs for the current user, so no administrator is needed and the program can replace itself.
+     Names contain "egui" because the VS Code based HermuxCode uses the plain ones. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="HermuxCode (Rust)" Manufacturer="Alam Barkani" Version="$(Version)" Scope="perUser"
+           UpgradeCode="eeeb4b19-3815-4d87-bef0-316d0945bd8b" Compressed="yes">
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of HermuxCode is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- The program may have updated itself to the same or a newer version than this one. Windows
+         Installer would then keep that file and delete it together with the replaced package. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <!-- Windows Installer does not allow changing the version in its own entry in the list of apps,
+         so the program has one that it can update. -->
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+
+    <Icon Id="ProgramIcon" SourceFile="$(Assets)\HermuxCode.ico" />
+    <Property Id="ARPPRODUCTICON" Value="ProgramIcon" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="HermuxCode-egui" />
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <Component Id="Program" Directory="INSTALLFOLDER" Guid="6f14084c-2afb-4d4d-888b-1166e5f09d85">
+        <File Id="ProgramFile" Source="$(Program)" Name="hermux-code.exe" />
+        <RemoveFile Id="ReplacedPrograms" Name="*.old" On="uninstall" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />
+        <RegistryKey Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\HermuxCode-egui">
+          <RegistryValue Name="DisplayName" Value="HermuxCode (Rust)" KeyPath="yes" />
+          <RegistryValue Name="DisplayVersion" Value="$(Version)" />
+          <RegistryValue Name="DisplayIcon" Value="[INSTALLFOLDER]hermux-code.exe" />
+          <RegistryValue Name="Publisher" Value="Alam Barkani" />
+          <RegistryValue Name="InstallLocation" Value="[INSTALLFOLDER]" />
+          <RegistryValue Name="UninstallString" Value="MsiExec.exe /X[ProductCode]" />
+          <RegistryValue Name="NoModify" Type="integer" Value="1" />
+          <RegistryValue Name="NoRepair" Type="integer" Value="1" />
+        </RegistryKey>
+      </Component>
+      <Component Id="StartMenuShortcut" Directory="ProgramMenuFolder">
+        <Shortcut Id="StartMenu" Name="HermuxCode (Rust)" Target="[INSTALLFOLDER]hermux-code.exe"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\HermuxCode-egui" Name="StartMenuShortcut" Type="integer" Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <CustomAction Id="StartProgram" FileRef="ProgramFile" ExeCommand="" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <!-- Not when removing or installing silently. -->
+      <Custom Action="StartProgram" After="InstallFinalize" Condition="NOT REMOVE AND UILevel &gt; 3" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

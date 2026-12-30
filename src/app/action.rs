@@ -15,6 +15,12 @@ pub struct Location {
     pub columns: Range<usize>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AfterQuitting {
+    StayClosed,
+    Restart,
+}
+
 /// A request from the interface, carried out after everything has been drawn.
 #[derive(Clone, Debug)]
 pub enum Action {
@@ -59,6 +65,10 @@ pub enum Action {
     SetLanguage(&'static str),
     ToggleLineEnding,
     SetIndentation { uses_spaces: bool, width: usize },
-    Quit,
-    SaveAllAndQuit,
+    InstallUpdate,
+    OpenDownloadPage,
+    Restart,
+    /// Loses unsaved changes.
+    Quit(AfterQuitting),
+    SaveAllAndQuit(AfterQuitting),
 }

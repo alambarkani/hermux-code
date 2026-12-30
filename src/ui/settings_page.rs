@@ -24,6 +24,7 @@ pub fn show(ui: &mut Ui, theme: &ColorTheme, settings: &Settings, actions: &mut 
                 show_editor(ui, theme, &mut changed);
                 show_files(ui, theme, &mut changed);
                 show_terminal(ui, theme, &mut changed);
+                show_updates(ui, theme, &mut changed);
                 ui.add_space(16.0);
                 if ui.link("Edit settings.json").clicked() {
                     actions.push(Action::Run(Command::OpenSettingsFile));
@@ -91,6 +92,12 @@ fn show_terminal(ui: &mut Ui, theme: &ColorTheme, settings: &mut Settings) {
     row(ui, theme, "Shell", "Program for new terminals. Leave empty for PowerShell.", |ui| {
         ui.add(TextEdit::singleline(&mut settings.terminal_shell).hint_text("Default").desired_width(200.0));
     });
+}
+
+fn show_updates(ui: &mut Ui, theme: &ColorTheme, settings: &mut Settings) {
+    section(ui, "Updates");
+    let description = "Ask GitHub for a new version every few hours. Nothing is installed without you.";
+    switch_row(ui, theme, "Check for Updates", description, &mut settings.check_for_updates);
 }
 
 fn section(ui: &mut Ui, title: &str) {

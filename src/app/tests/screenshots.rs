@@ -6,6 +6,7 @@ use egui_kittest::kittest::Queryable;
 
 use super::driver::Driver;
 use super::renaming::{FakeServer, start_rename, submit};
+use super::updating::offer_update;
 use crate::app::command::Command;
 use crate::theme::ThemeKind;
 
@@ -116,6 +117,17 @@ fn screenshots_of_extensions() {
     driver.harness.hover_at(row);
     driver.step();
     save(&mut driver, "15-extensions");
+}
+
+#[test]
+#[ignore = "needs a graphics adapter and is judged by eye"]
+fn screenshot_of_an_update() {
+    let mut driver = Driver::new(&[("main.rs", "fn main() {}\n")]);
+    let _folder = offer_update(&mut driver);
+    driver.open("main.rs");
+    driver.run(Command::CheckForUpdates);
+    driver.wait_until("the update is offered", |app| app.dialog.is_some());
+    save(&mut driver, "16-update");
 }
 
 /// Renders what docking looks like, during and after dragging.

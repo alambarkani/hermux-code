@@ -3,6 +3,7 @@ name = "hermux-code"
 version = "0.1.0"
 edition = "2024"
 description = "HermuxCode: a minimalist code editor built with egui"
+repository = "https://github.com/alambarkani/hermux-code"
 
 [dependencies]
 alacritty_terminal = "0.26"
@@ -10,7 +11,7 @@ anyhow = "1"
 crossbeam-channel = "0.5"
 dirs = "6"
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "persistence"] }
-
+flate2 = "1"
 grep-regex = "0.1"
 grep-searcher = "0.1"
 ignore = "0.4"
@@ -18,13 +19,22 @@ notify = "8"
 regex = "1"
 rfd = "0.15"
 ropey = "1.6"
+semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 similar = "2"
 syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-onig"] }
 trash = "5"
 two-face = { version = "0.5", default-features = false, features = ["syntect-onig"] }
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
 url = { version = "2", features = ["serde"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.101"
+
+[build-dependencies]
+winresource = "0.1"
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["eframe", "wgpu"] }

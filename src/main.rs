@@ -12,6 +12,7 @@ mod settings;
 mod terminal;
 mod theme;
 mod ui;
+mod updater;
 mod workspace;
 
 use std::path::PathBuf;

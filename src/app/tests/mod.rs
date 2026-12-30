@@ -6,4 +6,5 @@ mod renaming;
 mod screenshots;
 mod source_control;
 mod tools;
+mod updating;
 mod docking;

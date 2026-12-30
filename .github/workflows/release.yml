@@ -1,0 +1,29 @@
+# Publishes a release for every pushed version tag such as v0.2.0. Installed copies then update to it.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the tag with the version in Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME, but the version is $version." }
+      - run: cargo test --locked
+      - run: dotnet tool install --global wix --version 5.0.2
+      - run: ./installer/build.ps1
+        shell: pwsh
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem target/release-files).FullName --generate-notes

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use eframe::egui::ViewportCommand;
 
 use super::HermuxApp;
-use super::action::Action;
+use super::action::{Action, AfterQuitting};
 use crate::editor::editing::Indentation;
 use crate::editor::highlighter::find_syntax;
 use crate::editor::text_file::{LineEnding, modified_time};
@@ -97,16 +97,20 @@ impl HermuxApp {
                     buffer.indentation = Indentation { uses_spaces, width };
                 }
             }
-            Action::SaveAllAndQuit => {
+            Action::InstallUpdate => self.updater.install(),
+            Action::OpenDownloadPage => self.open_download_page(),
+            Action::Restart => self.restart(),
+            Action::SaveAllAndQuit(next) => {
                 if self.save_all() {
-                    self.quit();
+                    self.quit(next);
                 }
             }
-            Action::Quit => self.quit(),
+            Action::Quit(next) => self.quit(next),
         }
     }
 
-    fn quit(&mut self) {
+    pub(super) fn quit(&mut self, next: AfterQuitting) {
+        self.after_quitting = next;
         self.may_close = true;
         self.context.send_viewport_cmd(ViewportCommand::Close);
     }

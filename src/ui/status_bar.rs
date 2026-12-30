@@ -7,11 +7,13 @@ use crate::app::command::Command;
 use crate::editor::buffer::Buffer;
 use crate::git::GitRepository;
 use crate::theme::ColorTheme;
+use crate::updater::UpdateState;
 
 pub struct StatusBar<'a> {
     pub theme: &'a ColorTheme,
     pub repository: Option<&'a GitRepository>,
     pub buffer: Option<&'a Buffer>,
+    pub update: &'a UpdateState,
     /// First half of a two-part shortcut that was pressed.
     pub pending_shortcut: Option<String>,
 }
@@ -28,6 +30,7 @@ impl StatusBar<'_> {
         }
         let mut right = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::right_to_left(Align::Center)));
         right.spacing_mut().item_spacing.x = 2.0;
+        self.show_update(&mut right, actions);
         if let Some(buffer) = self.buffer {
             self.show_buffer(&mut right, buffer, actions);
         }
@@ -59,6 +62,28 @@ impl StatusBar<'_> {
             if item(ui, self.theme, Some(icons::SYNC), &counts, hint).clicked() {
                 actions.push(Action::Run(command));
             }
+        }
+    }
+
+    fn show_update(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
+        let (label, tooltip, action) = match self.update {
+            UpdateState::Idle | UpdateState::Checking => return,
+            UpdateState::Downloading { progress, .. } => {
+                let label = format!("Downloading Update… {:.0}%", progress * 100.0);
+                item(ui, self.theme, Some(icons::SYNC), &label, "");
+                return;
+            }
+            UpdateState::Available(release) => (
+                format!("Update to {}", release.version),
+                "Download and Install the Update",
+                Action::InstallUpdate,
+            ),
+            UpdateState::Installed(version) => {
+                (format!("Restart to Use {version}"), "Restart HermuxCode", Action::Restart)
+            }
+        };
+        if item(ui, self.theme, Some(icons::ARROW_UP), &label, tooltip).clicked() {
+            actions.push(action);
         }
     }
 

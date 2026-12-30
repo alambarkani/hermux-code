@@ -2,7 +2,11 @@
 
 A small, fast code editor for Windows, written in Rust with [egui](https://github.com/emilk/egui). It follows the look and the shortcuts of HermuxCode, the minimalist VS Code fork, but shares no code with it.
 
-## Run
+## Install
+
+Open the `.msi` of the [latest release](https://github.com/alambarkani/hermux-code/releases/latest). After that, new versions are installed from inside the editor. See [Releases](docs/releases.md) for how that works and how to publish one.
+
+## Run from source
 
 ```powershell
 cargo run --release
@@ -34,10 +38,12 @@ Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_
 | `src/editor` | Text, cursors, undo, search and syntax highlighting, without any drawing |
 | `src/extensions` | Reads the manifests of installed extensions |
 | `src/language` | What language servers have to provide, and the protocol client in `lsp` |
+| `src/updater` | Finds, downloads and installs new versions |
 | `src/ui` | Everything that is drawn |
 | `src/workspace` | File tree, file index, search in files, file watcher |
 | `src/git`, `src/terminal`, `src/theme` | Git commands, terminal sessions, color themes |
 | `assets` | Fonts, icons, themes and the logo |
+| `installer` | The Windows installer and the script that builds a release |
 
 Panels never change the application directly. They record an `Action`, which `HermuxApp` carries out after the frame.
 
