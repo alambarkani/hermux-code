@@ -1,6 +1,6 @@
-# HermuxCode (Rust)
+# HermuxCode
 
-A small, fast code editor for Windows, written in Rust with [egui](https://github.com/emilk/egui). It follows the look and the shortcuts of HermuxCode, the minimalist VS Code fork, but shares no code with it.
+A small, fast code editor for Windows, written in Rust with [egui](https://github.com/emilk/egui). It follows the look and the shortcuts of the original HermuxCode, a minimalist VS Code fork, but shares no code with it.
 
 ## Install
 

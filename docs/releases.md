@@ -2,7 +2,7 @@
 
 ## Installing
 
-Download `HermuxCode-<version>-x64.msi` from the [latest release](https://github.com/alambarkani/hermux-code/releases/latest) and open it. It installs for the current user into `%LOCALAPPDATA%\Programs\HermuxCode-egui`, without administrator rights, and adds **HermuxCode (Rust)** to the Start menu and to the list of installed apps. Settings are kept when it is removed.
+Download `HermuxCode-<version>-x64.msi` from the [latest release](https://github.com/alambarkani/hermux-code/releases/latest) and open it. It installs for the current user into `%LOCALAPPDATA%\Programs\HermuxCode-egui`, without administrator rights, and adds **HermuxCode** to the Start menu and to the list of installed apps. Settings are kept when it is removed.
 
 The installer is not signed yet, so Windows may show a warning before it runs.
 
