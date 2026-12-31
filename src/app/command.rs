@@ -94,6 +94,7 @@ commands! {
     SelectAllOccurrences: Editor, "Selection: Select All Occurrences", [ctrl_shift(Key::L)];
     CommandPalette: Always, "View: Command Palette…", [ctrl_shift(Key::P), plain(Key::F1)];
     ShowExplorer: Always, "View: Explorer", [ctrl_shift(Key::E)];
+    ShowReferences: Always, "View: References", [];
     ShowSourceControl: Always, "View: Source Control", [ctrl_shift(Key::G)];
     ShowExtensions: Always, "View: Extensions", [ctrl_shift(Key::X)];
     ToggleSidebar: Always, "View: Toggle Side Bar", [ctrl(Key::B)];

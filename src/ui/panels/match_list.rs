@@ -57,7 +57,7 @@ impl MatchList {
             .arrow(!self.collapsed.contains(&file.path))
             .file_icon(icons::file_icon(name, theme))
             .detail(folder)
-            .badge(file.lines.len().to_string(), theme.color("badge.foreground"))
+            .badge(file.lines.len().to_string(), theme.color("descriptionForeground"))
             .show(ui, theme);
         if row.response.clicked() {
             let path = file.path.clone();

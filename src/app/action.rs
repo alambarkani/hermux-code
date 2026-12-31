@@ -86,7 +86,7 @@ pub enum Action {
     /// Replaces bytes of the file that could not be read.
     SaveDespiteLosses(BufferId),
     /// One of those that were offered last.
-    RunCodeAction(CodeAction),
+    ChangeCode(CodeAction),
     CloseReferences,
     SetIndentation { uses_spaces: bool, width: usize },
     /// Extensions are named by their folder, which is also their id in the marketplace.

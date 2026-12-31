@@ -52,6 +52,7 @@ impl ReferencesPanel {
         !self.name.is_empty()
     }
 
+    #[cfg(test)]
     pub fn files(&self) -> &[FileMatches] {
         match &self.state {
             State::Found(files) => files,

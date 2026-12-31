@@ -22,7 +22,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - Explorer that creates, renames and deletes files (into the Recycle Bin) and follows changes on disk
 - Quick open (`Ctrl+P`), command palette (`Ctrl+Shift+P`), symbols (`Ctrl+Shift+O`), search and replace in files, with patterns such as `*.rs, src` for the files to include or exclude
 - Git: changes, staging, commits, branches, pull, push, change markers and side-by-side comparison
-- [Extensions](docs/extensions.md) that connect language servers, used for errors and warnings in the code (`F8`, `Ctrl+Shift+M`), suggestions while typing (`Ctrl+Space`), parameter hints, explanations under the pointer, going to definitions (`F12` or `Ctrl` and a click), colors by meaning and renaming symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
+- [Extensions](docs/extensions.md) that connect language servers, used for errors and warnings in the code (`F8`, `Ctrl+Shift+M`), suggestions while typing (`Ctrl+Space`), parameter hints, explanations under the pointer, going to definitions (`F12` or `Ctrl` and a click), finding all references (`Shift+F12`), quick fixes (`Ctrl+.`), formatting (`Shift+Alt+F`, or when saving), colors by meaning and renaming symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
 - [Keyboard shortcuts](#keyboard-shortcuts) that you can change (`Ctrl+K Ctrl+S`)
 - Files in UTF-8, UTF-16 and [older encodings](#encodings), which keep their encoding when they are saved
@@ -91,7 +91,7 @@ Panels never change the application directly. They record an `Action`, which `He
 cargo test
 ```
 
-The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames with a real language server. `cargo test rust_analyzer -- --ignored` checks colors, errors, suggestions, parameter hints, explanations and definitions with rust-analyzer.
+The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames, formats and refactors with a real language server. `cargo test rust_analyzer -- --ignored` checks colors, errors, suggestions, parameter hints, explanations, definitions, references, quick fixes and formatting with rust-analyzer.
 
 GitHub runs `cargo test` for every push and pull request.
 

@@ -190,7 +190,7 @@ fn show_available(ui: &mut Ui, theme: &ColorTheme, extension: &ListedExtension, 
 fn show_section_title(ui: &mut Ui, theme: &ColorTheme, title: &str, count: usize, is_collapsed: &mut bool) -> bool {
     let row = ListRow::new(title, theme.color("sideBarSectionHeader.foreground"))
         .arrow(!*is_collapsed)
-        .badge(count.to_string(), theme.color("badge.foreground"))
+        .badge(count.to_string(), theme.color("descriptionForeground"))
         .show(ui, theme);
     if row.response.clicked() {
         *is_collapsed = !*is_collapsed;

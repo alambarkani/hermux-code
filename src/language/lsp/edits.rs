@@ -8,6 +8,7 @@ use url::Url;
 
 use super::documents::{SyncedDocuments, path_of};
 use super::positions::{LspPosition, PositionConverter};
+use crate::language::rename::RenameAnswer;
 use crate::language::text::{FileEdits, TextEdit};
 use crate::workspace::is_same_path;
 
@@ -86,7 +87,7 @@ pub fn read_workspace_edit(edit: Value, documents: &SyncedDocuments) -> Result<V
 }
 
 /// A rename always changes something.
-pub fn read_rename(edit: Value, documents: &SyncedDocuments) -> Result<Vec<FileEdits>, String> {
+pub fn read_rename(edit: Value, documents: &SyncedDocuments) -> RenameAnswer {
     let files = read_workspace_edit(edit, documents)?;
     if files.is_empty() {
         return Err("The language server found nothing to change.".to_owned());

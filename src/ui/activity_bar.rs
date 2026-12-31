@@ -42,7 +42,7 @@ pub fn show(
         ),
         (SideView::Extensions, icons::EXTENSIONS, "Extensions", Command::ShowExtensions, 0),
     ];
-    let references = (SideView::References, icons::REFERENCES, "References", Command::FindReferences, 0);
+    let references = (SideView::References, icons::REFERENCES, "References", Command::ShowReferences, 0);
     for (view, icon, name, command, badge) in views.into_iter().chain(has_references.then_some(references)) {
         let is_active = active == Some(view);
         let response = item(ui, theme, icon, name, is_active, badge);

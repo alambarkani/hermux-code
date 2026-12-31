@@ -99,6 +99,7 @@ impl HermuxApp {
             Command::ShowExplanation => self.request_explanation(),
             Command::CommandPalette => self.quick_input = Some(QuickInput::anything(">")),
             Command::ShowExplorer => self.show_side_view(SideView::Explorer),
+            Command::ShowReferences => self.show_references(),
             Command::ShowSourceControl => self.show_side_view(SideView::SourceControl),
             Command::ShowExtensions => self.show_side_view(SideView::Extensions),
             Command::ToggleSidebar => self.is_sidebar_visible = !self.is_sidebar_visible,

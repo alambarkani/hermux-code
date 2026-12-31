@@ -82,10 +82,19 @@ HermuxCode asks a server for what it announces to support:
 | Explanations | With the pointer on a word, or with `Ctrl+K Ctrl+I` |
 | Errors and warnings | Whenever the server publishes them. It is told about every saved file if it wants to be. `F8` goes to the next one, `Ctrl+Shift+M` lists those of the project |
 | Definitions | With `F12`, or `Ctrl` and a click on a name. `Alt+Left` goes back |
+| References | With `Shift+F12`. The side bar lists where the name is used and defined |
+| Quick fixes and refactorings | With `Ctrl+.` for the cursor or the selection. Preferred ones come first |
+| Formatting | With `Shift+Alt+F`, or before saving if **Format on Save** is on. The server receives the indentation of the file |
 | Renaming symbols | With `F2` |
 | [Colors of code](#colors-of-code) | Always |
 
-Mere hints are left out. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
+Mere hints are left out, but quick fixes know them.
+
+Saving waits up to two seconds for the formatted text, and then goes on without it. Files are also saved as they are if the server cannot format them, by Auto Save, and when something closes them.
+
+A quick fix can consist of edits, of a command that the server lists in its `executeCommandProvider`, or of both. While such a command runs, the server may change files with `workspace/applyEdit`. It is refused at any other time, and if the code has changed meanwhile. Changes that create, rename or delete files are not supported yet.
+
+Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
 
 Open files reach the server as text, whatever their encoding is on disk. Changes by a server to files that are not open, such as renaming, are refused unless these files are UTF-8, because servers read them as UTF-8.
 

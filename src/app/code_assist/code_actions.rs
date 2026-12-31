@@ -50,6 +50,13 @@ impl Step {
     }
 }
 
+#[cfg(test)]
+impl HermuxApp {
+    pub fn is_waiting_for_code_action(&self) -> bool {
+        self.code_assist.code_action.as_ref().is_some_and(|session| !matches!(session.step, Step::Choosing))
+    }
+}
+
 impl HermuxApp {
     /// Looks for fixes and other changes for the selected code, or for where the cursor is.
     pub(in crate::app) fn show_code_actions(&mut self) {
@@ -109,7 +116,7 @@ impl HermuxApp {
             .map(|action| Choice {
                 label: action.title.clone(),
                 detail: kind_label(action.kind).to_owned(),
-                action: Action::RunCodeAction(action),
+                action: Action::ChangeCode(action),
             })
             .collect();
         self.quick_input = Some(QuickInput::choices("Select a quick fix or another change", choices));

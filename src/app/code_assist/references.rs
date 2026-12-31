@@ -33,6 +33,15 @@ impl HermuxApp {
         self.show_side_view(SideView::References);
     }
 
+    /// Goes back to what was found last.
+    pub(in crate::app) fn show_references(&mut self) {
+        if self.references.is_in_use() {
+            self.show_side_view(SideView::References);
+        } else {
+            self.notifications.info("Put the cursor on a name and use \"Find All References\" first.");
+        }
+    }
+
     pub(super) fn receive_references(&mut self) {
         let Some(answer) = self.code_assist.references.as_ref().and_then(Pending::poll) else {
             return;

@@ -167,7 +167,7 @@ impl SourceControlPanel {
         };
         let row = ListRow::new(title, theme.color("sideBarSectionHeader.foreground"))
             .arrow(!*is_collapsed)
-            .badge(changes.len().to_string(), theme.color("badge.foreground"))
+            .badge(changes.len().to_string(), theme.color("descriptionForeground"))
             .actions(if section == Section::Changes { 2 } else { 1 })
             .show(ui, theme);
         if row.response.contains_pointer() {

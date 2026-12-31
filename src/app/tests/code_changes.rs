@@ -301,6 +301,11 @@ fn references_are_listed_by_file_until_they_are_closed() {
     driver.click("a();");
     assert_eq!(driver.text(), "a();\n");
 
+    driver.run(Command::ShowExplorer);
+    driver.click("References");
+    assert_eq!(driver.app().side_view, SideView::References);
+    assert!(driver.has_label("a is in 3 places in 2 files.") && server.references.lock().unwrap().is_empty());
+
     driver.click("Close References");
     assert_eq!(driver.app().side_view, SideView::Explorer);
     assert!(!driver.has_label("References"));
@@ -317,4 +322,89 @@ fn references_do_not_wait_for_a_server_that_was_stopped() {
     driver.run(Command::ReloadExtensions);
     assert!(driver.has_label("The language server was stopped."));
     drop(server);
+}
+
+/// Asks again until the server has understood the project.
+fn wait_for_quick_fix(driver: &mut Driver, title: &str) {
+    for _ in 0..200 {
+        driver.app().quick_input = None;
+        driver.run(Command::ShowQuickFixes);
+        driver.wait_until("the server has answered", |app| !app.is_waiting_for_code_action());
+        if driver.has_label(title) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+    panic!("{title} was never offered, messages: {:?}", driver.app().notifications.texts());
+}
+
+fn wait_for_references(driver: &mut Driver, count: usize) {
+    let found = |app: &crate::app::HermuxApp| app.references.files().iter().map(|file| file.lines.len()).sum::<usize>();
+    for _ in 0..100 {
+        driver.run(Command::FindReferences);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        driver.step();
+        if found(driver.app()) == count {
+            return;
+        }
+    }
+    panic!("found {} references", found(driver.app()));
+}
+
+#[test]
+#[ignore = "needs the Rust extension next to this repository, with its rust-analyzer, and rustfmt"]
+fn rust_analyzer_formats_fixes_and_finds_references() {
+    let mut driver = Driver::new(&[
+        ("Cargo.toml", "[package]\nname = \"shapes\"\nedition = \"2024\"\n\n[workspace]\n"),
+        ("src/main.rs", "mod area;\n\nfn main() {\n    let m: HashMap<u8, u8> = area::of(1);\n}\n"),
+        ("src/area.rs", "pub fn of(a: u8) -> T {\n    of(a)\n}\n"),
+    ]);
+    super::extensions::install_rust_extension(&mut driver);
+    driver.open("src/main.rs");
+    driver.app().go_to(&Location { line: 3, columns: 13..13 });
+    driver.step();
+    wait_for_quick_fix(&mut driver, "Import `std::collections::HashMap`");
+    super::screenshots::save(&mut driver, "quick-fixes");
+    driver.click("Import `std::collections::HashMap`");
+    driver.wait_until("the import is added", |app| {
+        app.buffers.iter().next().unwrap().document.text().contains("use std::collections::HashMap;")
+    });
+    let line = driver.text().lines().position(|line| line.contains("area::of")).unwrap();
+    driver.app().go_to(&Location { line, columns: 36..36 });
+    driver.step();
+    wait_for_references(&mut driver, 3);
+    super::screenshots::save(&mut driver, "references");
+
+    driver.app().go_to(&Location { line, columns: 0..4 });
+    driver.press(Modifiers::NONE, Key::Delete);
+    format_on_save(&mut driver);
+    driver.run(Command::Save);
+    driver.wait_until("the file is saved", |app| app.buffers.unsaved().is_empty());
+    assert!(driver.read("src/main.rs").contains("\n    let m: HashMap"), "{}", driver.read("src/main.rs"));
+}
+
+#[test]
+#[ignore = "needs gopls and Go, and may time out until Go has filled its cache"]
+fn gopls_formats_and_changes_code_with_commands() {
+    let mut driver = Driver::new(&[
+        ("go.mod", "module example.com/shapes\n\ngo 1.21\n"),
+        ("main.go", "package main\n\nfunc main() {\nsize := 1 + 2\n\tprintln(size)\n}\n"),
+    ]);
+    let manifest = r#"(name: "Go", language_servers: [(command: "gopls", languages: {"Go": "go"})])"#;
+    driver.install_extension("test", manifest);
+    driver.open("main.go");
+    driver.run(Command::FormatDocument);
+    driver.wait_until("the file is formatted", |app| {
+        app.buffers.iter().next().unwrap().document.text().contains("\n\tsize := 1 + 2\n")
+    });
+    driver.app().go_to(&Location { line: 3, columns: 1..14 });
+    driver.step();
+    wait_for_quick_fix(&mut driver, "Extract function");
+    driver.click("Extract function");
+    driver.wait_until("the function is extracted", |app| {
+        app.buffers.iter().next().unwrap().document.text().contains("func newFunction() int")
+    });
+    driver.app().go_to(&Location { line: 3, columns: 2..2 });
+    driver.step();
+    wait_for_references(&mut driver, 2);
 }
