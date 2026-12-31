@@ -122,3 +122,10 @@ fn unreadable_files_show_a_message() {
     let messages = driver.app().notifications.texts().join("\n");
     assert!(messages.contains("binary"), "{messages}");
 }
+
+#[test]
+fn a_folder_without_open_files_comes_back_too() {
+    let mut driver = Driver::new(&[("a.txt", "")]);
+    driver.restart();
+    assert!(driver.has_label("a.txt"));
+}

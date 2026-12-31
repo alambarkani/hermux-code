@@ -69,6 +69,8 @@ pub struct HermuxApp {
     settings: Settings,
     settings_modified: Option<std::time::SystemTime>,
     session: Session,
+    /// What the session file has, to only write it after changes.
+    saved_session: Session,
     theme: ColorTheme,
     logo: TextureHandle,
 
@@ -168,6 +170,7 @@ impl HermuxApp {
                 let context = context.clone();
                 move || context.request_repaint()
             }),
+            saved_session: session.clone(),
             session,
         };
         if let Some(error) = settings_error {

@@ -199,10 +199,11 @@ impl HermuxApp {
             is_panel_visible: self.is_panel_visible,
             panel_placement: self.panel_placement,
         };
-        if session != self.session {
+        if session != self.saved_session {
             if let Err(error) = self.config.save_session(&session) {
                 self.notifications.error(format!("The session could not be saved: {error}"));
             }
+            self.saved_session = session.clone();
             self.session = session;
         }
     }
