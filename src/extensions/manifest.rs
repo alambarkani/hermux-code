@@ -3,16 +3,19 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Result, bail};
-use serde::Deserialize;
+use semver::Version;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use super::Extension;
+use super::{Extension, is_link};
 use crate::editor::highlighter::syntax_names;
 use crate::language::lsp::ServerConfig;
 
 #[derive(Deserialize)]
 struct Manifest {
     name: String,
+    #[serde(default, deserialize_with = "plain_version")]
+    version: Option<Version>,
     #[serde(default)]
     description: String,
     #[serde(default)]
@@ -30,6 +33,11 @@ struct ServerManifest {
     initialization_options: Value,
     #[serde(default)]
     settings: Value,
+}
+
+/// RON would otherwise ask for `Some("1.0.0")`.
+fn plain_version<'a, D: Deserializer<'a>>(deserializer: D) -> Result<Option<Version>, D::Error> {
+    Version::deserialize(deserializer).map(Some)
 }
 
 pub fn load(path: &Path) -> Result<Extension> {
@@ -56,6 +64,8 @@ pub fn load(path: &Path) -> Result<Extension> {
         .collect();
     Ok(Extension {
         name: manifest.name,
+        version: manifest.version,
+        is_linked: is_link(folder),
         description: manifest.description,
         manifest_path: path.to_path_buf(),
         language_servers,

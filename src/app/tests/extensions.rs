@@ -2,6 +2,7 @@ use eframe::egui::{Key, Modifiers, Role};
 use egui_kittest::kittest::Queryable;
 
 use super::driver::Driver;
+use crate::app::command::Command;
 use super::renaming::{start_rename, submit};
 use crate::ui::activity_bar::SideView;
 
@@ -48,6 +49,49 @@ fn the_side_bar_lists_extensions_with_their_language_servers() {
     driver.harness.get_by_role_and_label(Role::Tab, "Extensions").click();
     driver.step();
     assert!(!driver.has_label("Rusty"));
+}
+
+const LISTED_MANIFEST: &str =
+    r#"(name: "Rusty", version: "1.0.0", language_servers: [(command: "ra", languages: {"Rust": "rust"})])"#;
+
+fn hover(driver: &mut Driver, label: &str) {
+    let row = driver.harness.get_by_label(label).rect().center();
+    driver.harness.hover_at(row);
+    driver.step();
+}
+
+fn wait_for_message(driver: &mut Driver, message: &str) {
+    driver.wait_until(message, |app| app.notifications.texts().iter().any(|text| text.contains(message)));
+}
+
+#[test]
+fn extensions_are_installed_updated_and_uninstalled_from_the_side_bar() {
+    let mut driver = Driver::new(&[("a.rs", "fn a() {}\n")]);
+    driver.offer_extension("rusty", "1.0.0", LISTED_MANIFEST);
+    driver.run(Command::ShowExtensions);
+    driver.wait_until("the marketplace is loaded", |app| app.marketplace.find("rusty").is_some());
+    driver.click("Rusty");
+    assert!(driver.app().dialog.as_ref().is_some_and(|dialog| dialog.title == "Install Rusty 1.0.0?"));
+    driver.click("Cancel");
+    assert!(driver.app().extensions.is_empty());
+    driver.click("Rusty");
+    driver.click("Install");
+    wait_for_message(&mut driver, "Installed Rusty 1.0.0.");
+    assert!(driver.app().language_servers.for_language("Rust").is_some());
+
+    driver.offer_extension("rusty", "1.1.0", &LISTED_MANIFEST.replace("1.0.0", "1.1.0"));
+    driver.app().marketplace.reload();
+    driver.wait_until("the new version is listed", |app| {
+        app.marketplace.update_for(&app.extensions.extensions[0]).is_some()
+    });
+    hover(&mut driver, "Rusty");
+    driver.click("Update to 1.1.0");
+    wait_for_message(&mut driver, "Installed Rusty 1.1.0.");
+    hover(&mut driver, "Rusty");
+    driver.click("Uninstall");
+    wait_for_message(&mut driver, "Uninstalled Rusty.");
+    assert!(driver.app().extensions.is_empty());
+    assert!(driver.app().language_servers.for_language("Rust").is_none());
 }
 
 #[test]

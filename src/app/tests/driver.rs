@@ -10,6 +10,7 @@ use tempfile::TempDir;
 
 use crate::app::HermuxApp;
 use crate::app::command::Command;
+use crate::extensions::marketplace::tests::{marketplace_for, published};
 use crate::settings::ConfigStore;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -53,6 +54,13 @@ impl Driver {
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("extension.ron"), manifest).unwrap();
         self.run(Command::ReloadExtensions);
+    }
+
+    /// Replaces the marketplace with one that only has this extension.
+    pub fn offer_extension(&mut self, id: &str, version: &str, manifest: &str) {
+        let files = published(id, version, &[("extension.ron", manifest)]);
+        let folder = self.config.path().join("extensions");
+        self.app().marketplace = marketplace_for(&folder, files, || {});
     }
 
     pub fn app(&mut self) -> &mut HermuxApp {

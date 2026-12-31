@@ -1,6 +1,5 @@
 use std::fs;
-use std::io::{BufRead, BufReader, Write};
-use std::net::TcpListener;
+use std::io::Write;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -8,16 +7,14 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use minisign::{KeyAlgorithm, KeyPair};
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use tempfile::TempDir;
 
 use super::*;
+use crate::http::sha256;
+use crate::http::test_server::{PublishedFiles, serve};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 static KEYS: LazyLock<KeyPair> = LazyLock::new(new_keys);
-
-/// Paths below the address of the releases, with the content.
-type PublishedFiles = Vec<(String, Vec<u8>)>;
 
 fn new_keys() -> KeyPair {
     KeyPair::generate_unencrypted_keypair(KeyAlgorithm::default()).unwrap()
@@ -74,29 +71,6 @@ pub fn updater_for(
     Updater::new(source, Some(Installation::at(program)), wake)
 }
 
-/// Answers requests for the given paths, and with 404 for all others.
-fn serve(files: PublishedFiles) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/releases", listener.local_addr().unwrap());
-    thread::spawn(move || {
-        for stream in listener.incoming() {
-            let mut stream = stream.unwrap();
-            let mut lines = BufReader::new(stream.try_clone().unwrap()).lines().map(Result::unwrap);
-            let request = lines.next().unwrap();
-            lines.take_while(|line| !line.is_empty()).for_each(drop);
-            let path = request.split(' ').nth(1).unwrap().trim_start_matches("/releases/").to_owned();
-            let (status, body) = match files.iter().find(|(name, _)| *name == path) {
-                Some((_, body)) => ("200 OK", body.as_slice()),
-                None => ("404 Not Found", &[][..]),
-            };
-            let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
-            stream.write_all(head.as_bytes()).unwrap();
-            stream.write_all(body).unwrap();
-        }
-    });
-    url
-}
-
 fn packed(program: &str) -> Vec<u8> {
     let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
     encoder.write_all(program.as_bytes()).unwrap();
@@ -124,8 +98,7 @@ fn sign(content: &[u8], keys: &KeyPair) -> Vec<u8> {
 }
 
 fn manifest(version: &str, package: &[u8]) -> Vec<u8> {
-    let sha256: String = Sha256::digest(package).iter().map(|byte| format!("{byte:02X}")).collect();
-    let manifest = json!({"version": version, "package": "p.gz", "size": package.len(), "sha256": sha256});
+    let manifest = json!({"version": version, "package": "p.gz", "size": package.len(), "sha256": sha256(package).to_uppercase()});
     manifest.to_string().into_bytes()
 }
 

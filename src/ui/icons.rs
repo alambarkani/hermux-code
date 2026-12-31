@@ -25,6 +25,7 @@ codicons! {
     CHEVRON_RIGHT = '\u{eab6}',
     CIRCLE_FILLED = '\u{ea71}',
     CLOSE = '\u{ea76}',
+    CLOUD_DOWNLOAD = '\u{eac2}',
     COLLAPSE_ALL = '\u{eac5}',
     COLOR_MODE = '\u{eac6}',
     DISCARD = '\u{eae2}',

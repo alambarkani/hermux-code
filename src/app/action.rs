@@ -65,6 +65,11 @@ pub enum Action {
     SetLanguage(&'static str),
     ToggleLineEnding,
     SetIndentation { uses_spaces: bool, width: usize },
+    /// Extensions are named by their folder, which is also their id in the marketplace.
+    AskToInstallExtension(String),
+    /// Also replaces an earlier version.
+    InstallExtension(String),
+    UninstallExtension(String),
     InstallUpdate,
     OpenDownloadPage,
     Restart,

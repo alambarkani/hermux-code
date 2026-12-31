@@ -22,7 +22,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - Explorer that creates, renames and deletes files (into the Recycle Bin) and follows changes on disk
 - Quick open (`Ctrl+P`), command palette (`Ctrl+Shift+P`), symbols (`Ctrl+Shift+O`), search and replace in files
 - Git: changes, staging, commits, branches, pull, push, change markers and side-by-side comparison
-- Extensions that connect [language servers](docs/extensions.md), used to rename symbols (`F2`), listed in the side bar (`Ctrl+Shift+X`)
+- [Extensions](docs/extensions.md) that connect language servers, used to rename symbols (`F2`), installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
 
 It has no debugger, notebooks or autocomplete, and comes without any language servers.
@@ -36,7 +36,8 @@ Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_
 | `src/app` | Connects everything: commands, shortcuts, open files, window layout |
 | `src/docking` | Where tabs, editor groups and panels are docked, without any drawing |
 | `src/editor` | Text, cursors, undo, search and syntax highlighting, without any drawing |
-| `src/extensions` | Reads the manifests of installed extensions |
+| `src/extensions` | Reads the manifests of installed extensions, and installs new ones from the marketplace |
+| `src/http` | What the updater and the marketplace need for downloads |
 | `src/language` | What language servers have to provide, and the protocol client in `lsp` |
 | `src/updater` | Finds, downloads and installs new versions |
 | `src/ui` | Everything that is drawn |

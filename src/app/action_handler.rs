@@ -97,6 +97,9 @@ impl HermuxApp {
                     buffer.indentation = Indentation { uses_spaces, width };
                 }
             }
+            Action::AskToInstallExtension(id) => self.ask_to_install_extension(&id),
+            Action::InstallExtension(id) => self.install_extension(&id),
+            Action::UninstallExtension(id) => self.uninstall_extension(&id),
             Action::InstallUpdate => self.updater.install(),
             Action::OpenDownloadPage => self.open_download_page(),
             Action::Restart => self.restart(),

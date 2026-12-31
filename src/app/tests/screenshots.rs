@@ -108,7 +108,10 @@ fn screenshot_of_renaming() {
 #[ignore = "needs a graphics adapter and is judged by eye"]
 fn screenshots_of_extensions() {
     let mut driver = Driver::new(&[("main.go", "package main\n")]);
+    let offered = r#"(name: "Rust", version: "1.0.0", description: "Connects Rust files to rust-analyzer")"#;
+    driver.offer_extension("rust-language", "1.0.0", offered);
     driver.run(Command::ShowExtensions);
+    driver.wait_until("the marketplace is loaded", |app| app.marketplace.find("rust-language").is_some());
     save(&mut driver, "14-no-extensions");
     let servers = r#"language_servers: [(command: "gopls", languages: {"Go": "go"})]"#;
     driver.install_extension("go", &format!(r#"(name: "Go Tools", description: "Renames symbols with gopls", {servers})"#));

@@ -34,6 +34,7 @@ use symbol_rename::SymbolRename;
 
 use crate::docking::PanelPlacement;
 use crate::extensions::LoadedExtensions;
+use crate::extensions::marketplace::Marketplace;
 use crate::language::LanguageServers;
 use crate::settings::{ConfigStore, Session, Settings};
 use crate::theme::ColorTheme;
@@ -63,6 +64,7 @@ pub struct HermuxApp {
     folder: Option<OpenFolder>,
     buffers: BufferStore,
     extensions: LoadedExtensions,
+    marketplace: Marketplace,
     language_servers: LanguageServers,
     document_sync: DocumentSync,
     groups: EditorGroups,
@@ -103,6 +105,10 @@ impl HermuxApp {
         let mut app = Self {
             context: context.clone(),
             settings_modified: crate::editor::text_file::modified_time(&config.settings_path()),
+            marketplace: Marketplace::official(config.extensions_folder(), {
+                let context = context.clone();
+                move || context.request_repaint()
+            }),
             config,
             settings,
             theme,

@@ -6,6 +6,7 @@ mod editor;
 mod extensions;
 mod fuzzy;
 mod git;
+mod http;
 mod language;
 mod process;
 mod settings;

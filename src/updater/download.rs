@@ -1,15 +1,9 @@
 use std::io::Read;
-use std::time::Duration;
-
-use sha2::{Digest, Sha256};
-use ureq::Agent;
-use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use super::release::{Release, ReleaseSource};
 use super::signature;
+use crate::http::{agent_for, sha256};
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
-const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 /// For the release information and its signature.
 const MAX_INFORMATION_BYTES: u64 = 64 * 1024;
 const MAX_PACKAGE_BYTES: u64 = 256 * 1024 * 1024;
@@ -34,7 +28,7 @@ impl ReleaseSource {
     }
 
     fn read_if_published(&self, url: &str) -> Result<Option<Vec<u8>>, String> {
-        let response = match self.agent().get(url).call() {
+        let response = match agent_for(&self.url).get(url).call() {
             Err(ureq::Error::StatusCode(404)) => return Ok(None),
             response => response.map_err(|error| error.to_string())?,
         };
@@ -53,8 +47,7 @@ impl ReleaseSource {
         if release.size > MAX_PACKAGE_BYTES {
             return Err("The update is too large.".to_owned());
         }
-        let response = self
-            .agent()
+        let response = agent_for(&self.url)
             .get(self.package_url(release))
             .call()
             .map_err(|error| error.to_string())?;
@@ -75,26 +68,9 @@ impl ReleaseSource {
                 report_progress(percent as f32 / 100.0);
             }
         }
-        let checksum: String = Sha256::digest(&package).iter().map(|byte| format!("{byte:02x}")).collect();
-        if package.len() as u64 != release.size || !checksum.eq_ignore_ascii_case(&release.sha256) {
+        if package.len() as u64 != release.size || !sha256(&package).eq_ignore_ascii_case(&release.sha256) {
             return Err("The downloaded file is damaged.".to_owned());
         }
         Ok(package)
-    }
-
-    fn agent(&self) -> Agent {
-        // The system's own implementation knows its certificates, also those of companies.
-        let tls = TlsConfig::builder()
-            .provider(TlsProvider::NativeTls)
-            .root_certs(RootCerts::PlatformVerifier)
-            .build();
-        Agent::config_builder()
-            .https_only(self.url.starts_with("https:"))
-            .timeout_connect(Some(CONNECT_TIMEOUT))
-            .timeout_global(Some(DOWNLOAD_TIMEOUT))
-            .user_agent(concat!("HermuxCode/", env!("CARGO_PKG_VERSION")))
-            .tls_config(tls)
-            .build()
-            .into()
     }
 }

@@ -1,9 +1,12 @@
 //! Extensions are folders with an `extension.ron`, which says what they add to the editor.
 
 mod manifest;
+pub mod marketplace;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use semver::Version;
 
 use crate::language::lsp::ServerConfig;
 
@@ -12,10 +15,25 @@ const MANIFEST_NAME: &str = "extension.ron";
 #[derive(Clone, Debug)]
 pub struct Extension {
     pub name: String,
+    /// Only needed for updates from the marketplace.
+    pub version: Option<Version>,
     /// Empty if the extension does not describe itself.
     pub description: String,
     pub manifest_path: PathBuf,
+    /// The folder is a link to where the extension is developed.
+    pub is_linked: bool,
     pub language_servers: Vec<ServerConfig>,
+}
+
+impl Extension {
+    pub fn folder(&self) -> &Path {
+        self.manifest_path.parent().unwrap_or(Path::new(""))
+    }
+
+    /// The same as the id in the marketplace.
+    pub fn folder_name(&self) -> String {
+        folder_name(&self.manifest_path)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -27,9 +45,18 @@ pub struct BrokenExtension {
 impl BrokenExtension {
     /// The name in the manifest may be what could not be read.
     pub fn folder_name(&self) -> String {
-        let folder = self.manifest_path.parent().and_then(Path::file_name);
-        folder.unwrap_or_default().to_string_lossy().into_owned()
+        folder_name(&self.manifest_path)
     }
+}
+
+fn folder_name(manifest_path: &Path) -> String {
+    let folder = manifest_path.parent().and_then(Path::file_name);
+    folder.unwrap_or_default().to_string_lossy().into_owned()
+}
+
+/// Whether a folder is a symbolic link or a junction.
+fn is_link(folder: &Path) -> bool {
+    fs::symlink_metadata(folder).is_ok_and(|metadata| metadata.is_symlink())
 }
 
 /// Everything found in the extensions folder.
@@ -42,6 +69,15 @@ pub struct LoadedExtensions {
 impl LoadedExtensions {
     pub fn is_empty(&self) -> bool {
         self.extensions.is_empty() && self.broken.is_empty()
+    }
+
+    pub fn find(&self, folder_name: &str) -> Option<&Extension> {
+        self.extensions.iter().find(|extension| extension.folder_name() == folder_name)
+    }
+
+    /// Whether the folder is taken, even if by something that could not be loaded.
+    pub fn contains(&self, folder_name: &str) -> bool {
+        self.find(folder_name).is_some() || self.broken.iter().any(|broken| broken.folder_name() == folder_name)
     }
 }
 
@@ -84,7 +120,7 @@ mod tests {
             "rust",
             r#"(name: "Rust", language_servers: [(command: "ra", languages: {"Rust": "rust"})])"#,
         );
-        write_extension(folder.path(), "empty", r#"(name: "Empty", version: "1.0")"#);
+        write_extension(folder.path(), "empty", r#"(name: "Empty", version: "1.0.0")"#);
         write_extension(folder.path(), "broken", "{");
         write_extension(
             folder.path(),
@@ -95,6 +131,8 @@ mod tests {
         let loaded = load_extensions(folder.path());
         let names: Vec<_> = loaded.extensions.iter().map(|extension| extension.name.as_str()).collect();
         assert_eq!(names, ["Empty", "Rust"]);
+        assert_eq!(loaded.extensions[0].version, Some(Version::new(1, 0, 0)));
+        assert_eq!((&loaded.extensions[1].version, loaded.extensions[1].is_linked), (&None, false));
         let server = &loaded.extensions[1].language_servers[0];
         assert_eq!((server.command.as_str(), server.languages["Rust"].as_str()), ("ra", "rust"));
         assert_eq!(server.extension_folder, folder.path().join("rust"));

@@ -4,8 +4,10 @@ use std::sync::Arc;
 use super::HermuxApp;
 use super::action::Action;
 use crate::extensions::load_extensions;
+use crate::extensions::marketplace::MarketplaceEvent;
 use crate::language::LanguageServers;
 use crate::language::lsp::LspServer;
+use crate::ui::dialog::{Dialog, DialogChoice};
 
 impl HermuxApp {
     pub(super) fn load_extensions(&mut self) {
@@ -18,6 +20,7 @@ impl HermuxApp {
     }
 
     pub(super) fn reload_extensions(&mut self) {
+        self.marketplace.reload();
         self.load_extensions();
         let names: Vec<&str> = self.extensions.extensions.iter().map(|extension| extension.name.as_str()).collect();
         let message = if self.extensions.is_empty() {
@@ -40,6 +43,67 @@ impl HermuxApp {
         }
     }
 
+    pub(super) fn poll_marketplace(&mut self) {
+        for event in self.marketplace.poll() {
+            // Even after a failure, because the servers may have been stopped for the change.
+            self.load_extensions();
+            match event {
+                MarketplaceEvent::Installed { name, version } => {
+                    self.notifications.info(format!("Installed {name} {version}."));
+                }
+                MarketplaceEvent::Removed { name } => self.notifications.info(format!("Uninstalled {name}.")),
+                MarketplaceEvent::Failed(error) => self.notifications.error(error),
+            }
+        }
+    }
+
+    pub(super) fn ask_to_install_extension(&mut self, id: &str) {
+        let Some(extension) = self.marketplace.find(id) else {
+            return;
+        };
+        self.dialog = Some(Dialog {
+            title: format!("Install {} {}?", extension.name, extension.version),
+            detail: format!(
+                "{} Extensions can start programs with your permissions, so only install ones that you trust.",
+                extension.description
+            ),
+            choices: vec![
+                DialogChoice::new("Install", Action::InstallExtension(id.to_owned())),
+                DialogChoice::cancel(),
+            ],
+        });
+    }
+
+    pub(super) fn install_extension(&mut self, id: &str) {
+        if self.marketplace.is_changing_extensions() {
+            return;
+        }
+        let Some(extension) = self.marketplace.find(id).cloned() else {
+            return;
+        };
+        if self.extensions.contains(id) {
+            self.stop_language_servers();
+        }
+        self.marketplace.install(extension);
+    }
+
+    pub(super) fn uninstall_extension(&mut self, id: &str) {
+        if self.marketplace.is_changing_extensions() {
+            return;
+        }
+        if let Some(extension) = self.extensions.find(id).cloned() {
+            self.stop_language_servers();
+            self.marketplace.remove(&extension);
+        }
+    }
+
+    /// Running servers keep the folder of their extension from being replaced.
+    fn stop_language_servers(&mut self) {
+        self.language_servers = LanguageServers::default();
+        self.document_sync.reset();
+        self.symbol_rename = None;
+    }
+
     /// Replaces all servers, because each of them works on one folder. Their programs only run
     /// once a file of their language is open.
     pub(super) fn start_language_servers(&mut self) {
@@ -48,8 +112,7 @@ impl HermuxApp {
         for config in self.extensions.extensions.iter().flat_map(|extension| &extension.language_servers) {
             servers.register(Arc::new(LspServer::new(config.clone(), root.clone())));
         }
+        self.stop_language_servers();
         self.language_servers = servers;
-        self.document_sync.reset();
-        self.symbol_rename = None;
     }
 }
