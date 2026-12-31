@@ -18,7 +18,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 
 - Tabs with previews, split editors, multiple cursors, undo history, find and replace
 - Docking: drag tabs between groups or to an edge to split, drag the side bar and the terminal panel by their headers, drag the gaps between editors to resize
-- Syntax colors for many languages, minimap, breadcrumbs, indentation guides
+- Syntax colors for many languages, word wrap (`Alt+Z`), minimap, breadcrumbs, indentation guides
 - Explorer that creates, renames and deletes files (into the Recycle Bin) and follows changes on disk
 - Quick open (`Ctrl+P`), command palette (`Ctrl+Shift+P`), symbols (`Ctrl+Shift+O`), search and replace in files
 - Git: changes, staging, commits, branches, pull, push, change markers and side-by-side comparison

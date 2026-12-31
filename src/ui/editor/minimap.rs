@@ -40,7 +40,7 @@ pub fn show(
 ) {
     let line_count = buffer.document.line_count();
     let fitting_lines = (rect.height() / LINE_HEIGHT) as usize;
-    let max_scroll = EditorViewState::max_scroll_y(&buffer.document, metrics);
+    let max_scroll = state.max_scroll_y(metrics);
     let progress = if max_scroll > 0.0 { state.scroll_y / max_scroll } else { 0.0 };
     let first_line = (progress * line_count.saturating_sub(fitting_lines) as f64) as usize;
 
@@ -61,9 +61,12 @@ pub fn show(
     painter.add(shape);
 
     let line_height = f64::from(metrics.line_height);
-    let top_line = state.scroll_y / line_height;
+    // The overview has one row for each line, also for wrapped ones.
+    let top_line = state.rows.lines_above(state.scroll_y / line_height);
+    let bottom_row = (state.scroll_y + f64::from(rect.height())) / line_height;
+    let shown_lines = state.rows.lines_above(bottom_row) - top_line;
     let slider_top = rect.top() + (top_line - first_line as f64) as f32 * LINE_HEIGHT;
-    let slider_height = rect.height() / metrics.line_height * LINE_HEIGHT;
+    let slider_height = shown_lines as f32 * LINE_HEIGHT;
     let slider = Rect::from_min_size(pos2(rect.left(), slider_top), vec2(rect.width(), slider_height));
 
     let response = ui.interact(rect, id, Sense::click_and_drag());
@@ -71,12 +74,13 @@ pub fn show(
         let is_pressed = ui.input(|input| input.pointer.any_pressed());
         if is_pressed && !slider.contains(pointer) {
             let line = first_line as f64 + f64::from((pointer.y - rect.top()) / LINE_HEIGHT);
-            state.scroll_y = line * line_height - f64::from(rect.height()) / 2.0;
+            state.scroll_y = state.rows.rows_above(line) * line_height - f64::from(rect.height()) / 2.0;
         } else if response.dragged() {
             // The slider crosses the visible strip while the view crosses the whole file.
             let strip = (key.line_count as f32 * LINE_HEIGHT).min(rect.height());
             let lines_per_point = line_count as f64 / f64::from(strip.max(1.0));
-            state.scroll_y += f64::from(response.drag_delta().y) * lines_per_point * line_height;
+            let line = top_line + f64::from(response.drag_delta().y) * lines_per_point;
+            state.scroll_y = state.rows.rows_above(line) * line_height;
         }
     }
     if response.contains_pointer() || response.dragged() {

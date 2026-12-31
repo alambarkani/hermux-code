@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -56,6 +57,9 @@ pub struct LineChange {
     pub added_lines: usize,
 }
 
+/// Whoever is further behind than this has to look at the whole text again.
+const MAX_RECENT_CHANGES: usize = 1000;
+
 /// Text, cursors and undo history of one open file. Knows nothing about how it is drawn.
 pub struct Document {
     rope: Rope,
@@ -70,6 +74,8 @@ pub struct Document {
     saved_group: Option<u64>,
     revision: u64,
     line_changes: Vec<LineChange>,
+    /// The changes that led to the last revisions, one for each.
+    recent_changes: VecDeque<LineChange>,
 }
 
 impl Document {
@@ -101,6 +107,7 @@ impl Document {
             saved_group: Some(0),
             revision: 0,
             line_changes: Vec::new(),
+            recent_changes: VecDeque::new(),
         }
     }
 
@@ -204,6 +211,13 @@ impl Document {
         std::mem::take(&mut self.line_changes)
     }
 
+    /// Line changes since an earlier revision, oldest first, if that was not too long ago.
+    pub fn line_changes_since(&self, revision: u64) -> Option<impl Iterator<Item = &LineChange>> {
+        let count = usize::try_from(self.revision.checked_sub(revision)?).ok()?;
+        let known_before = self.recent_changes.len().checked_sub(count)?;
+        Some(self.recent_changes.iter().skip(known_before))
+    }
+
     /// Applies non-overlapping edits as one undoable step. Without `after`, each cursor
     /// ends up behind the text inserted at the edit with the same position in the list.
     pub fn apply(&mut self, mut edits: Vec<Edit>, kind: EditKind, after: Option<Vec<Selection>>) {
@@ -275,11 +289,16 @@ impl Document {
 
     fn replace(&mut self, range: Range<usize>, inserted: String) -> AppliedEdit {
         let removed = self.rope.slice(range.clone()).to_string();
-        self.line_changes.push(LineChange {
+        let change = LineChange {
             first_line: self.rope.char_to_line(range.start),
             removed_lines: removed.matches('\n').count(),
             added_lines: inserted.matches('\n').count(),
-        });
+        };
+        self.line_changes.push(change);
+        if self.recent_changes.len() == MAX_RECENT_CHANGES {
+            self.recent_changes.pop_front();
+        }
+        self.recent_changes.push_back(change);
         self.rope.remove(range.clone());
         self.rope.insert(range.start, &inserted);
         self.revision += 1;

@@ -1,12 +1,20 @@
 use eframe::egui::{Event, EventFilter, Id, ImeEvent, Key, Modifiers, Ui};
 
+use super::line_layout::TextMetrics;
 use super::view_state::EditorViewState;
 use crate::editor::buffer::Buffer;
 use crate::editor::movement::Motion;
 use crate::editor::selection::Selection;
 
 /// Applies typing, cursor keys and clipboard events. Returns whether anything was handled.
-pub fn handle(ui: &Ui, id: Id, buffer: &mut Buffer, state: &mut EditorViewState, page_lines: usize) -> bool {
+pub fn handle(
+    ui: &Ui,
+    id: Id,
+    buffer: &mut Buffer,
+    state: &mut EditorViewState,
+    metrics: TextMetrics,
+    page_rows: usize,
+) -> bool {
     let filter = EventFilter {
         tab: true,
         horizontal_arrows: true,
@@ -17,7 +25,9 @@ pub fn handle(ui: &Ui, id: Id, buffer: &mut Buffer, state: &mut EditorViewState,
     let events = ui.input(|input| input.filtered_events(&filter));
     let mut handled = false;
     for event in events {
-        handled |= handle_event(ui, event, buffer, state, page_lines);
+        // Keys that follow an edit in the same frame need to know its rows.
+        state.update_rows(ui, &buffer.document, metrics);
+        handled |= handle_event(ui, event, buffer, state, page_rows);
     }
     handled
 }
@@ -27,7 +37,7 @@ fn handle_event(
     event: Event,
     buffer: &mut Buffer,
     state: &mut EditorViewState,
-    page_lines: usize,
+    page_rows: usize,
 ) -> bool {
     let document = &mut buffer.document;
     match event {
@@ -68,7 +78,7 @@ fn handle_event(
             pressed: true,
             modifiers,
             ..
-        } => handle_key(key, modifiers, buffer, state, page_lines),
+        } => handle_key(key, modifiers, buffer, state, page_rows),
         _ => false,
     }
 }
@@ -78,14 +88,14 @@ fn handle_key(
     modifiers: Modifiers,
     buffer: &mut Buffer,
     state: &mut EditorViewState,
-    page_lines: usize,
+    page_rows: usize,
 ) -> bool {
     let document = &mut buffer.document;
     let indentation = buffer.indentation;
     let Modifiers { ctrl, shift, alt, .. } = modifiers;
-    if let Some(motion) = motion_for(key, ctrl, alt, page_lines) {
+    if let Some(motion) = motion_for(key, ctrl, alt, page_rows) {
         document.break_undo_group();
-        document.move_cursors(motion, shift);
+        document.move_cursors(motion, shift, &state.rows);
         return true;
     }
     match key {
@@ -111,7 +121,7 @@ fn handle_key(
     true
 }
 
-fn motion_for(key: Key, ctrl: bool, alt: bool, page_lines: usize) -> Option<Motion> {
+fn motion_for(key: Key, ctrl: bool, alt: bool, page_rows: usize) -> Option<Motion> {
     if alt {
         return None;
     }
@@ -122,8 +132,8 @@ fn motion_for(key: Key, ctrl: bool, alt: bool, page_lines: usize) -> Option<Moti
         (Key::ArrowRight, false) => Motion::Right,
         (Key::ArrowUp, false) => Motion::Up(1),
         (Key::ArrowDown, false) => Motion::Down(1),
-        (Key::PageUp, false) => Motion::Up(page_lines),
-        (Key::PageDown, false) => Motion::Down(page_lines),
+        (Key::PageUp, false) => Motion::Up(page_rows),
+        (Key::PageDown, false) => Motion::Down(page_rows),
         (Key::Home, true) => Motion::DocumentStart,
         (Key::Home, false) => Motion::LineStart,
         (Key::End, true) => Motion::DocumentEnd,

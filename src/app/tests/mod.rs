@@ -11,4 +11,5 @@ mod screenshots;
 mod source_control;
 mod tools;
 mod updating;
+mod word_wrap;
 mod docking;

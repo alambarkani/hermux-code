@@ -5,13 +5,16 @@ use eframe::egui::output::IMEOutput;
 use eframe::egui::{Color32, CornerRadius, CursorIcon, Id, Rect, Response, Sense, Stroke, Ui, Vec2, pos2, vec2};
 
 use super::line_layout::{LineLayout, TextMetrics};
-use super::painting::{TextPainter, VisibleLine, gutter};
+use super::painting::{TextPainter, VisibleRow, gutter};
 use super::scroll_bar::{ScrollBar, ScrollBarMark};
 use super::view_state::EditorViewState;
 use super::{find_bar, keyboard, minimap};
 use crate::editor::buffer::Buffer;
 use crate::editor::document::Document;
+use crate::editor::highlighter::Span;
+use crate::editor::line_wrap::WrapSize;
 use crate::editor::movement::is_word_char;
+use crate::editor::row_map::Row;
 use crate::git::line_diff::LineMarkerKind;
 use crate::settings::Settings;
 use crate::theme::ColorTheme;
@@ -22,6 +25,8 @@ const SCROLL_BAR_WIDTH: f32 = 14.0;
 const BLINK_SECONDS: f64 = 0.53;
 /// Longer selections are not searched for other occurrences.
 const MAX_OCCURRENCE_CHARS: usize = 200;
+/// Narrower views cut wrapped lines off instead of making rows of a few letters.
+const MIN_WRAP_COLUMNS: usize = 12;
 
 pub struct EditorResponse {
     pub response: Response,
@@ -71,6 +76,12 @@ impl Areas {
             scroll_bar: column(bar_left, rect.right()),
         }
     }
+
+    /// Leaves space at the end of a row for the cursor and for the space after its last word.
+    fn wrap_size(&self, metrics: TextMetrics, tab_width: usize) -> WrapSize {
+        let columns = (self.text.width() / metrics.char_width) as usize;
+        WrapSize { row_width: columns.saturating_sub(2).max(MIN_WRAP_COLUMNS), tab_width }
+    }
 }
 
 /// Shows a buffer in the remaining space and handles all input for it.
@@ -85,6 +96,7 @@ pub fn show(
     let rect = ui.available_rect_before_wrap();
     let metrics = TextMetrics::new(ui, settings.editor_font_size);
     let areas = Areas::new(rect, buffer.document.line_count(), metrics, settings.minimap);
+    state.wrap_size = settings.word_wrap.then(|| areas.wrap_size(metrics, buffer.indentation.width));
     let response = ui.interact(rect, id, Sense::click_and_drag());
     ui.painter_at(rect)
         .rect_filled(rect, CornerRadius::ZERO, theme.color("editor.background"));
@@ -94,8 +106,8 @@ pub fn show(
     }
     let has_focus = response.has_focus();
     if has_focus {
-        let page_lines = (areas.text.height() / metrics.line_height) as usize;
-        if keyboard::handle(ui, id, buffer, state, page_lines.saturating_sub(1).max(1)) {
+        let page_rows = (areas.text.height() / metrics.line_height) as usize;
+        if keyboard::handle(ui, id, buffer, state, metrics, page_rows.saturating_sub(1).max(1)) {
             state.reveal_nearest();
             state.last_activity = ui.input(|input| input.time);
         }
@@ -104,20 +116,21 @@ pub fn show(
         ui.request_repaint();
     }
     state.find.refresh(&buffer.document);
+    state.update_rows(ui, &buffer.document, metrics);
 
     handle_wheel(ui, &response, state);
     handle_mouse(ui, &response, buffer, state, metrics, &areas, theme);
-    let cursor_x = cursor_x(ui, buffer, metrics, theme);
+    let cursor_x = cursor_x(ui, buffer, state, metrics, theme);
     state.apply_reveal(&buffer.document, metrics, areas.text, cursor_x);
-    state.clamp_scroll(&buffer.document, metrics, areas.text.width());
+    state.clamp_scroll(metrics, areas.text.width());
 
-    let lines = visible_lines(ui, buffer, state, metrics, areas.text, theme);
-    let widest = lines.iter().map(|line| line.layout.width()).fold(0.0, f32::max);
+    let rows = visible_rows(ui, buffer, state, metrics, areas.text, theme);
+    let widest = rows.iter().map(|row| row.layout.width()).fold(0.0, f32::max);
     state.widest_line = state.widest_line.max(widest);
 
-    let cursor_rect = paint_text(ui, buffer, state, settings, theme, metrics, &areas, &lines, has_focus);
+    let cursor_rect = paint_text(ui, buffer, state, settings, theme, metrics, &areas, &rows, has_focus);
     let gutter_painter = ui.painter_at(areas.gutter);
-    gutter(&gutter_painter, theme, metrics, areas.gutter, &lines, buffer);
+    gutter(&gutter_painter, theme, metrics, areas.gutter, &rows, &state.rows, buffer);
     if let (true, Some(cursor_rect)) = (has_focus, cursor_rect) {
         ui.output_mut(|output| {
             output.ime = Some(IMEOutput {
@@ -137,7 +150,7 @@ pub fn show(
         find_bar::show(ui, id.with("find"), rect, buffer, state, theme);
     }
     ui.advance_cursor_after_rect(rect);
-    let hovered = hovered_word(&response, buffer, areas.text, state, &lines);
+    let hovered = hovered_word(&response, buffer, areas.text, state, metrics, &rows);
     let link = hovered.as_ref().filter(|word| state.has_definitions && is_name(buffer, word));
     let link = link.filter(|_| ui.input(|input| input.modifiers.command_only()));
     if let Some(link) = link {
@@ -165,19 +178,20 @@ fn hovered_word(
     buffer: &Buffer,
     area: Rect,
     state: &EditorViewState,
-    lines: &[VisibleLine],
+    metrics: TextMetrics,
+    rows: &[VisibleRow],
 ) -> Option<HoveredWord> {
     let pointer = response.hover_pos().filter(|pointer| area.contains(*pointer))?;
-    let line = lines.iter().rev().find(|line| line.top <= pointer.y)?;
+    let row = rows.iter().rev().find(|row| row.top <= pointer.y)?;
     let left = area.left() - state.scroll_x;
-    let offset = line.start + line.layout.column_at(pointer.x - left);
+    let offset = row.range.start + row.layout.column_at(pointer.x - left - row.left);
     let word = buffer.document.word_at(offset).range();
-    if word.is_empty() || word.start < line.start {
+    let (start, end) = (word.start.max(row.range.start), word.end.min(row.range.end));
+    if start >= end {
         return None;
     }
-    let x = |offset: usize| left + line.layout.x_of(offset - line.start);
-    let bottom = lines.iter().find(|other| other.line == line.line + 1).map_or(area.bottom(), |next| next.top);
-    let rect = Rect::from_min_max(pos2(x(word.start), line.top), pos2(x(word.end), bottom));
+    let bottom = row.top + metrics.line_height;
+    let rect = Rect::from_min_max(pos2(left + row.x_of(start), row.top), pos2(left + row.x_of(end), bottom));
     rect.contains(pointer).then_some(HoveredWord { range: word, rect })
 }
 
@@ -247,49 +261,75 @@ fn offset_at(
 ) -> usize {
     let document = &buffer.document;
     let y = f64::from(position.y - area.top()) + state.scroll_y;
-    let line = (y / f64::from(metrics.line_height)).max(0.0) as usize;
-    let line = line.min(document.line_count() - 1);
-    let layout = layout_line(ui, buffer, metrics, line, theme);
-    let column = layout.column_at((position.x - area.left() + state.scroll_x).max(0.0));
-    document.offset_at(line, column)
+    let row = state.rows.row(document, (y / f64::from(metrics.line_height)).max(0.0) as usize);
+    let layout = layout_row(ui, buffer, metrics, &row, &buffer.spans(row.line), theme);
+    let x = position.x - area.left() + state.scroll_x - row.indent as f32 * metrics.char_width;
+    let column = row.columns.start + layout.column_at(x.max(0.0));
+    document.offset_at(row.line, column.min(row.last_cursor_column()))
 }
 
-fn layout_line(ui: &Ui, buffer: &Buffer, metrics: TextMetrics, line: usize, theme: &ColorTheme) -> LineLayout {
-    LineLayout::new(
-        ui.painter(),
-        metrics,
-        buffer.indentation.width,
-        &buffer.document.line_text(line),
-        &buffer.spans(line),
-        theme.color("editor.foreground"),
-    )
+fn layout_row(
+    ui: &Ui,
+    buffer: &Buffer,
+    metrics: TextMetrics,
+    row: &Row,
+    line_spans: &[Span],
+    theme: &ColorTheme,
+) -> LineLayout {
+    let document = &buffer.document;
+    let line_start = document.line_start(row.line);
+    let text = document.slice(line_start + row.columns.start..line_start + row.columns.end);
+    let rope = document.rope();
+    let first_byte = rope.char_to_byte(line_start + row.columns.start) - rope.char_to_byte(line_start);
+    let spans: Vec<Span> = line_spans
+        .iter()
+        .filter(|span| span.end > first_byte)
+        .map(|span| Span { end: span.end - first_byte, ..*span })
+        .collect();
+    let default_color = theme.color("editor.foreground");
+    LineLayout::new(ui.painter(), metrics, buffer.indentation.width, &text, &spans, default_color)
 }
 
-fn cursor_x(ui: &Ui, buffer: &Buffer, metrics: TextMetrics, theme: &ColorTheme) -> f32 {
-    let (line, column) = buffer
-        .document
-        .line_and_column(buffer.document.primary().head);
-    layout_line(ui, buffer, metrics, line, theme).x_of(column)
+fn cursor_x(ui: &Ui, buffer: &Buffer, state: &EditorViewState, metrics: TextMetrics, theme: &ColorTheme) -> f32 {
+    let document = &buffer.document;
+    let head = document.primary().head;
+    let row = state.rows.row(document, state.rows.row_at(document, head));
+    let column = head - document.line_start(row.line) - row.columns.start;
+    let layout = layout_row(ui, buffer, metrics, &row, &buffer.spans(row.line), theme);
+    row.indent as f32 * metrics.char_width + layout.x_of(column)
 }
 
-fn visible_lines(
+fn visible_rows(
     ui: &Ui,
     buffer: &Buffer,
     state: &EditorViewState,
     metrics: TextMetrics,
     area: Rect,
     theme: &ColorTheme,
-) -> Vec<VisibleLine> {
-    let first = state.first_visible_line(metrics);
+) -> Vec<VisibleRow> {
+    let document = &buffer.document;
+    let first = state.first_visible_row(metrics);
     let count = (area.height() / metrics.line_height).ceil() as usize + 1;
-    let last = (first + count).min(buffer.document.line_count());
+    let last = (first + count).min(state.rows.row_count());
+    let mut spans = Default::default();
+    let mut line_of_spans = None;
     (first..last)
-        .map(|line| VisibleLine {
-            line,
-            start: buffer.document.line_start(line),
-            text: buffer.document.line_text(line),
-            layout: layout_line(ui, buffer, metrics, line, theme),
-            top: state.line_top(area, metrics, line),
+        .map(|index| {
+            let row = state.rows.row(document, index);
+            if line_of_spans != Some(row.line) {
+                line_of_spans = Some(row.line);
+                spans = buffer.spans(row.line);
+            }
+            let line_start = document.line_start(row.line);
+            let range = line_start + row.columns.start..line_start + row.columns.end;
+            VisibleRow {
+                text: document.slice(range.clone()),
+                layout: layout_row(ui, buffer, metrics, &row, &spans, theme),
+                left: row.indent as f32 * metrics.char_width,
+                top: state.row_top(area, metrics, index),
+                range,
+                row,
+            }
         })
         .collect()
 }
@@ -304,7 +344,7 @@ fn paint_text(
     theme: &ColorTheme,
     metrics: TextMetrics,
     areas: &Areas,
-    lines: &[VisibleLine],
+    rows: &[VisibleRow],
     has_focus: bool,
 ) -> Option<Rect> {
     let document = &buffer.document;
@@ -313,7 +353,7 @@ fn paint_text(
         painter: &painter,
         theme,
         metrics,
-        lines,
+        rows,
         text_left: areas.text.left() - state.scroll_x,
         area: areas.text,
     };
@@ -326,8 +366,8 @@ fn paint_text(
     }
     paint_occurrences(&text, document);
     let match_color = theme.color("editor.findMatchHighlightBackground");
-    let first_offset = lines.first().map_or(0, |line| line.start);
-    let last_offset = lines.last().map_or(0, |line| line.start + line.text.len());
+    let first_offset = rows.first().map_or(0, |row| row.range.start);
+    let last_offset = rows.last().map_or(0, |row| row.range.end);
     let matches = state.find.matches();
     let first_match = matches.partition_point(|found| found.end < first_offset);
     for found in matches[first_match..]
@@ -350,9 +390,15 @@ fn paint_text(
         }
     }
     text.text();
-    for line in lines {
-        for (range, problem) in buffer.problems_in_line(line.line) {
-            text.wave(line, &range, severity_color(problem.severity, theme));
+    for rows_of_line in rows.chunk_by(|first, second| first.row.line == second.row.line) {
+        let line = rows_of_line[0].row.line;
+        let line_byte = document.rope().line_to_byte(line);
+        let offset = |byte: usize| document.rope().byte_to_char(line_byte + byte);
+        for (bytes, problem) in buffer.problems_in_line(line) {
+            let range = offset(bytes.start)..offset(bytes.end);
+            for row in rows_of_line {
+                text.wave(row, &range, severity_color(problem.severity, theme));
+            }
         }
     }
 
@@ -379,7 +425,7 @@ fn paint_occurrences(text: &TextPainter, document: &Document) {
     let wanted = document.slice(selection.range());
     let is_word = wanted.chars().any(is_word_char);
     if is_word && !wanted.contains('\n') {
-        text.occurrences(&wanted, &selection.range(), is_whole_word);
+        text.occurrences(document, &wanted, &selection.range(), is_whole_word);
     }
 }
 
@@ -428,7 +474,7 @@ fn show_scroll_bars(
         id: id.with("vertical-scroll"),
         rect: areas.scroll_bar,
         is_vertical: true,
-        content_length: EditorViewState::max_scroll_y(&buffer.document, metrics) + view_height,
+        content_length: state.max_scroll_y(metrics) + view_height,
         view_length: view_height,
         marks: &overview_marks(buffer, state, theme),
     };
@@ -444,7 +490,11 @@ fn show_scroll_bars(
         id: id.with("horizontal-scroll"),
         rect: bottom,
         is_vertical: false,
-        content_length: f64::from(state.widest_line + metrics.char_width * 4.0),
+        content_length: if state.wrap_size.is_some() {
+            0.0
+        } else {
+            f64::from(state.widest_line + metrics.char_width * 4.0)
+        },
         view_length: f64::from(areas.text.width()),
         marks: &[],
     };
@@ -456,9 +506,10 @@ fn show_scroll_bars(
 fn overview_marks(buffer: &Buffer, state: &EditorViewState, theme: &ColorTheme) -> Vec<ScrollBarMark> {
     /// More marks than this could not be told apart anyway.
     const MAX_MARKS: usize = 1000;
-    let line_count = buffer.document.line_count() as f32;
+    let row_count = state.rows.row_count() as f32;
+    let height_above = |line: usize| state.rows.first_row(line) as f32 / row_count;
     let changes = buffer.markers().iter().map(|marker| ScrollBarMark {
-        range: marker.lines.start as f32 / line_count..marker.lines.end as f32 / line_count,
+        range: height_above(marker.lines.start)..height_above(marker.lines.end),
         color: match marker.kind {
             LineMarkerKind::Added => theme.color("editorOverviewRuler.addedForeground"),
             LineMarkerKind::Modified => theme.color("editorOverviewRuler.modifiedForeground"),
@@ -466,14 +517,14 @@ fn overview_marks(buffer: &Buffer, state: &EditorViewState, theme: &ColorTheme) 
         },
     });
     let matches = state.find.matches().iter().map(|found| {
-        let line = buffer.document.line_of(found.start) as f32;
+        let row = state.rows.row_at(&buffer.document, found.start) as f32;
         ScrollBarMark {
-            range: line / line_count..(line + 1.0) / line_count,
+            range: row / row_count..(row + 1.0) / row_count,
             color: theme.color("editorOverviewRuler.findMatchForeground"),
         }
     });
     let problems = buffer.problem_lines().map(|(line, severity)| ScrollBarMark {
-        range: line as f32 / line_count..(line as f32 + 1.0) / line_count,
+        range: height_above(line)..height_above(line + 1),
         color: severity_color(severity, theme),
     });
     changes.chain(matches).chain(problems).take(MAX_MARKS).collect()

@@ -10,7 +10,7 @@ use super::updating::offer_update;
 use crate::app::command::Command;
 use crate::theme::ThemeKind;
 
-fn save(driver: &mut Driver, name: &str) {
+pub(super) fn save(driver: &mut Driver, name: &str) {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/target/screenshots");
     fs::create_dir_all(folder).unwrap();
     let image = driver.harness.render().unwrap();

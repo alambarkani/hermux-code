@@ -1,4 +1,5 @@
 use super::document::Document;
+use super::row_map::RowMap;
 use super::selection::Selection;
 
 /// Where a cursor key moves the cursors.
@@ -38,17 +39,18 @@ pub fn is_word_char(character: char) -> bool {
 }
 
 impl Document {
-    pub fn move_cursors(&mut self, motion: Motion, extend: bool) {
+    /// Moves along the rows on the screen, of which a long line can have several.
+    pub fn move_cursors(&mut self, motion: Motion, extend: bool, rows: &RowMap) {
         let moved = self
             .selections()
             .iter()
-            .map(|selection| self.move_selection(selection, motion, extend))
+            .map(|selection| self.move_selection(selection, motion, extend, rows))
             .collect();
         self.break_undo_group();
         self.set_selections(moved);
     }
 
-    fn move_selection(&self, selection: &Selection, motion: Motion, extend: bool) -> Selection {
+    fn move_selection(&self, selection: &Selection, motion: Motion, extend: bool, rows: &RowMap) -> Selection {
         let head = selection.head;
         let collapses = !extend && !selection.is_caret();
         let target = match motion {
@@ -58,12 +60,12 @@ impl Document {
             Motion::Right => (head + 1).min(self.rope().len_chars()),
             Motion::WordLeft => self.word_left(head),
             Motion::WordRight => self.word_right(head),
-            Motion::LineStart => self.smart_line_start(head),
-            Motion::LineEnd => self.line_end(self.line_of(head)),
+            Motion::LineStart => self.row_start(head, rows),
+            Motion::LineEnd => self.row_end(head, rows),
             Motion::DocumentStart => 0,
             Motion::DocumentEnd => self.rope().len_chars(),
-            Motion::Up(lines) => return self.move_vertically(selection, lines, true, extend),
-            Motion::Down(lines) => return self.move_vertically(selection, lines, false, extend),
+            Motion::Up(count) => return self.move_vertically(selection, count, true, extend, rows),
+            Motion::Down(count) => return self.move_vertically(selection, count, false, extend, rows),
         };
         selection.moved_to(target, extend)
     }
@@ -71,26 +73,46 @@ impl Document {
     fn move_vertically(
         &self,
         selection: &Selection,
-        lines: usize,
+        count: usize,
         up: bool,
         extend: bool,
+        rows: &RowMap,
     ) -> Selection {
-        let (line, column) = self.line_and_column(selection.head);
-        let preferred = selection.preferred_column.unwrap_or(column);
-        let last_line = self.line_count() - 1;
-        let head = if up && line == 0 {
+        let row = rows.row_at(self, selection.head);
+        let preferred = selection.preferred_column.unwrap_or_else(|| {
+            let (_, column) = self.line_and_column(selection.head);
+            let row = rows.row(self, row);
+            row.indent + column - row.columns.start
+        });
+        let last_row = rows.row_count() - 1;
+        let head = if up && row == 0 {
             0
-        } else if !up && line == last_line {
+        } else if !up && row == last_row {
             self.rope().len_chars()
-        } else if up {
-            self.offset_at(line.saturating_sub(lines), preferred)
         } else {
-            self.offset_at((line + lines).min(last_line), preferred)
+            let target = if up { row.saturating_sub(count) } else { (row + count).min(last_row) };
+            let target = rows.row(self, target);
+            let column = target.columns.start + preferred.saturating_sub(target.indent);
+            self.offset_at(target.line, column.min(target.last_cursor_column()))
         };
         Selection {
             preferred_column: Some(preferred),
             ..selection.moved_to(head, extend)
         }
+    }
+
+    /// The start of the row, and from there the start of the line.
+    fn row_start(&self, offset: usize, rows: &RowMap) -> usize {
+        let row = rows.row(self, rows.row_at(self, offset));
+        let start = self.line_start(row.line) + row.columns.start;
+        if row.index > 0 && offset > start { start } else { self.smart_line_start(offset) }
+    }
+
+    /// The end of the row, and from there the end of the line.
+    fn row_end(&self, offset: usize, rows: &RowMap) -> usize {
+        let row = rows.row(self, rows.row_at(self, offset));
+        let end = self.line_start(row.line) + row.last_cursor_column();
+        if offset < end { end } else { self.line_end(row.line) }
     }
 
     /// Toggles between the first non-blank character and the real start of the line.
@@ -176,6 +198,7 @@ impl Document {
         self.set_selection(Selection::new(0, self.rope().len_chars()));
     }
 
+    /// Adds it in the next line, even if a long line has more rows in between.
     pub fn add_cursor_vertically(&mut self, up: bool) {
         let mut selections = self.selections().to_vec();
         let edge = if up {
@@ -184,7 +207,8 @@ impl Document {
             selections.iter().max_by_key(|selection| selection.head)
         };
         let edge = *edge.expect("a document always has at least one cursor");
-        selections.push(self.move_vertically(&edge, 1, up, false));
+        let lines = RowMap::unwrapped(self.line_count());
+        selections.push(self.move_vertically(&edge, 1, up, false, &lines));
         self.set_selections(selections);
     }
 
@@ -282,6 +306,7 @@ fn bracket_partner(bracket: char) -> Option<(char, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor::line_wrap::WrapSize;
     use crate::editor::test_support::document;
 
     #[test]
@@ -300,21 +325,45 @@ mod tests {
     #[test]
     fn vertical_motion_remembers_the_column() {
         let mut document = document("long line\nx\nlong line");
+        let rows = RowMap::unwrapped(3);
         document.set_selection(Selection::caret(7));
-        document.move_cursors(Motion::Down(1), false);
+        document.move_cursors(Motion::Down(1), false, &rows);
         assert_eq!(document.primary().head, 11);
-        document.move_cursors(Motion::Down(1), false);
+        document.move_cursors(Motion::Down(1), false, &rows);
         assert_eq!(document.line_and_column(document.primary().head), (2, 7));
     }
 
     #[test]
     fn home_toggles_between_text_and_line_start() {
         let mut document = document("    text");
+        let rows = RowMap::unwrapped(1);
         document.set_selection(Selection::caret(8));
-        document.move_cursors(Motion::LineStart, false);
+        document.move_cursors(Motion::LineStart, false, &rows);
         assert_eq!(document.primary().head, 4);
-        document.move_cursors(Motion::LineStart, false);
+        document.move_cursors(Motion::LineStart, false, &rows);
         assert_eq!(document.primary().head, 0);
+    }
+
+    #[test]
+    fn cursors_move_through_the_rows_of_wrapped_lines() {
+        let mut document = document("  one two three four\nend");
+        let mut rows = RowMap::default();
+        rows.update(&document, Some(WrapSize { row_width: 10, tab_width: 4 }), &mut |_| 1.0);
+        let moved_to = |document: &mut Document, motion| {
+            document.move_cursors(motion, false, &rows);
+            document.primary().head
+        };
+        // The rows are "  one two ", "  three " and "  four", where the later ones are only drawn indented.
+        document.set_selection(Selection::caret(8));
+        assert_eq!(moved_to(&mut document, Motion::Down(1)), 15);
+        assert_eq!(moved_to(&mut document, Motion::Down(1)), 20);
+        assert_eq!(moved_to(&mut document, Motion::Down(1)), 24);
+        assert_eq!(moved_to(&mut document, Motion::Up(3)), 8);
+        assert_eq!(moved_to(&mut document, Motion::LineEnd), 9);
+        assert_eq!(moved_to(&mut document, Motion::LineEnd), 20);
+        document.set_selection(Selection::caret(13));
+        assert_eq!(moved_to(&mut document, Motion::LineStart), 10);
+        assert_eq!(moved_to(&mut document, Motion::LineStart), 2);
     }
 
     #[test]
