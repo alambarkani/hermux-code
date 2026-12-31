@@ -16,6 +16,8 @@ An extension is a folder with an `extension.ron`, written in [RON](https://githu
 
 The manifest needs a `name` and can have a `description` and a `version` such as `"1.0.0"`. The marketplace requires all three, and [describes how to publish](https://github.com/alambarkani/hermux-marketplace#publish-an-extension).
 
+If the extension needs something that older versions of the editor do not have, say so with `minimum_editor_version: "0.11.0"`. Older editors then neither load nor install it, and tell why. HermuxCode 0.10 and earlier ignore this field.
+
 The page of the extension shows a `README.md` and a `CHANGELOG.md` next to the manifest, up to 512 KB each. Pictures are not loaded, and only links to web pages open. If there is an update, the page shows the documents of the new version.
 
 ## Settings

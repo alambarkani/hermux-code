@@ -178,8 +178,15 @@ fn show_buttons(
                 if ui.button("Uninstall").clicked() {
                     actions.push(Action::UninstallExtension(extension.folder_name()));
                 }
+                if let Some(update) = marketplace.unusable_update_for(extension) {
+                    ui.label(format!("Version {} is available. {}", update.version, update.obstacle().unwrap_or_default()));
+                }
             }
             (None, Some(extension)) => {
+                if let Some(obstacle) = extension.obstacle() {
+                    ui.label(obstacle);
+                    return;
+                }
                 if primary_button(ui, theme, "Install", size).clicked() {
                     actions.push(Action::AskToInstallExtension(extension.id.clone()));
                 }

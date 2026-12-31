@@ -98,6 +98,20 @@ fn extensions_are_installed_updated_and_uninstalled_from_the_side_bar() {
 }
 
 #[test]
+fn extensions_for_a_newer_editor_cannot_be_installed() {
+    let mut driver = Driver::new(&[]);
+    let manifest = r#"(name: "Rusty", minimum_editor_version: "999.0.0")"#;
+    driver.offer_extension("rusty", "1.0.0", manifest);
+    driver.run(Command::ShowExtensions);
+    driver.wait_until("the marketplace is loaded", |app| app.marketplace.find("rusty").is_some());
+    hover(&mut driver, "Rusty");
+    assert!(!driver.has_label("Install"));
+    driver.click("Rusty");
+    let obstacle = format!("It needs HermuxCode 999.0.0 or newer. This is version {}.", env!("CARGO_PKG_VERSION"));
+    assert!(driver.has_label(&obstacle) && !driver.has_label("Install"));
+}
+
+#[test]
 #[ignore = "needs gopls and Go, and may time out until Go has filled its cache"]
 fn gopls_renames_only_the_meant_variable() {
     let mut driver = Driver::new(&[

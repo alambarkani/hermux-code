@@ -96,9 +96,18 @@ impl Marketplace {
         self.extensions.iter().filter(move |listed| !is_installed(&listed.id))
     }
 
-    /// A newer version of an installed extension. Linked ones and those without a version are
-    /// maintained by hand.
+    /// A newer version of an installed extension that this editor can use.
     pub fn update_for(&self, installed: &Extension) -> Option<&ListedExtension> {
+        self.newer_version_of(installed).filter(|listed| listed.obstacle().is_none())
+    }
+
+    /// A newer version of an installed extension that needs a newer editor.
+    pub fn unusable_update_for(&self, installed: &Extension) -> Option<&ListedExtension> {
+        self.newer_version_of(installed).filter(|listed| listed.obstacle().is_some())
+    }
+
+    /// Linked extensions and those without a version are maintained by hand.
+    fn newer_version_of(&self, installed: &Extension) -> Option<&ListedExtension> {
         let version = installed.version.as_ref().filter(|_| !installed.is_linked)?;
         self.find(&installed.folder_name()).filter(|listed| listed.version > *version)
     }

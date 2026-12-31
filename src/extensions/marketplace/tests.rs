@@ -4,6 +4,7 @@ use std::path::Path;
 use tempfile::TempDir;
 
 use super::*;
+use crate::extensions::editor_requirement::plain_version;
 use crate::extensions::load_extensions;
 use crate::http::sha256;
 use crate::http::test_server::{PublishedFiles, serve};
@@ -18,15 +19,19 @@ pub fn published(id: &str, version: &str, files: &[(&str, &str)]) -> PublishedFi
         name: String,
         #[serde(default)]
         description: String,
+        #[serde(default, deserialize_with = "plain_version")]
+        minimum_editor_version: Option<Version>,
     }
     let manifest = files.iter().find(|(path, _)| *path == "extension.ron").unwrap().1;
-    let Described { name, description } = ron::from_str(manifest).unwrap();
+    let Described { name, description, minimum_editor_version } = ron::from_str(manifest).unwrap();
     let listed: String = files
         .iter()
         .map(|(path, content)| format!("(path: {path:?}, sha256: {:?}),", sha256(content.as_bytes())))
         .collect();
+    let requirement = minimum_editor_version
+        .map_or_else(String::new, |version| format!("minimum_editor_version: \"{version}\","));
     let listing = format!(
-        "(extensions: [(id: {id:?}, version: {version:?}, name: {name:?}, description: {description:?}, files: [{listed}])])"
+        "(extensions: [(id: {id:?}, version: {version:?}, {requirement} name: {name:?}, description: {description:?}, files: [{listed}])])"
     );
     let files = files
         .iter()
@@ -99,6 +104,21 @@ fn an_extension_is_installed_with_all_files_and_replaces_the_earlier_version() {
     let current = load_extensions(&fixture.folder());
     assert_eq!(fixture.marketplace.update_for(&current.extensions[0]), None);
     assert_eq!(fixture.config_entries(), 1);
+}
+
+#[test]
+fn versions_for_a_newer_editor_are_no_updates() {
+    let manifest = r#"(name: "Go", version: "2.0.0", minimum_editor_version: "999.0.0")"#;
+    let mut fixture = Fixture::new(published("go", "2.0.0", &[("extension.ron", manifest)]));
+    let folder = fixture.folder().join("go");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("extension.ron"), r#"(name: "Go", version: "1.0.0")"#).unwrap();
+    let installed = load_extensions(&fixture.folder()).extensions.remove(0);
+    assert_eq!(fixture.marketplace.update_for(&installed), None);
+    assert!(fixture.marketplace.unusable_update_for(&installed).is_some());
+    let MarketplaceEvent::Failed(error) = fixture.install("go") else { panic!("it was installed") };
+    assert!(error.contains("needs HermuxCode 999.0.0"), "{error}");
+    assert_eq!(load_extensions(&fixture.folder()).extensions[0].version, installed.version);
 }
 
 #[test]

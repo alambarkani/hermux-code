@@ -166,14 +166,15 @@ fn show_broken(ui: &mut Ui, theme: &ColorTheme, broken: &BrokenExtension, action
 }
 
 fn show_available(ui: &mut Ui, theme: &ColorTheme, extension: &ListedExtension, is_shown: bool, actions: &mut Vec<Action>) {
+    let obstacle = extension.obstacle();
     let row = ListRow::new(&extension.name, theme.color("sideBar.foreground"))
         .depth(1)
         .icon(icons::EXTENSIONS, theme.color("icon.foreground"))
-        .detail(&extension.description)
-        .actions(1)
+        .detail(obstacle.as_ref().unwrap_or(&extension.description))
+        .actions(usize::from(obstacle.is_none()))
         .selected(is_shown)
         .show(ui, theme);
-    if row.response.contains_pointer() {
+    if obstacle.is_none() && row.response.contains_pointer() {
         let mut buttons = row_buttons(ui, row.actions_rect);
         if icon_button(&mut buttons, theme, icons::CLOUD_DOWNLOAD, "Install").clicked() {
             actions.push(Action::AskToInstallExtension(extension.id.clone()));

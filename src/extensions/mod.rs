@@ -2,6 +2,7 @@
 
 pub mod background_program;
 pub mod documents;
+mod editor_requirement;
 mod manifest;
 pub mod marketplace;
 pub mod settings;
@@ -172,6 +173,18 @@ mod tests {
         let broken: Vec<_> = loaded.broken.iter().map(BrokenExtension::folder_name).collect();
         assert_eq!(broken, ["broken", "typo"]);
         assert!(loaded.broken[1].error.contains("unknown language \"rust\""), "{:?}", loaded.broken);
+    }
+
+    #[test]
+    fn extensions_for_a_newer_editor_say_so_even_if_their_manifest_is_unknown() {
+        let folder = tempfile::tempdir().unwrap();
+        write_extension(folder.path(), "future", r#"(name: ["?"], minimum_editor_version: "999.0.0")"#);
+        write_extension(folder.path(), "old", r#"(name: "Old", minimum_editor_version: "0.1.0")"#);
+        write_extension(folder.path(), "typo", r#"(name: "Typo", minimum_editor_version: "1")"#);
+        let loaded = load_extensions(folder.path());
+        assert_eq!(loaded.extensions[0].name, "Old");
+        assert!(loaded.broken[0].error.contains("needs HermuxCode 999.0.0"), "{:?}", loaded.broken);
+        assert_eq!(loaded.broken[1].folder_name(), "typo");
     }
 
     #[test]

@@ -2,6 +2,7 @@ use semver::Version;
 use serde::Deserialize;
 
 use crate::extensions::MANIFEST_NAME;
+use crate::extensions::editor_requirement::{self, plain_version};
 
 /// An extension that the marketplace offers.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -9,9 +10,18 @@ pub struct ListedExtension {
     /// Name of its folder, in the marketplace as well as once installed.
     pub id: String,
     pub version: Version,
+    #[serde(default, deserialize_with = "plain_version")]
+    minimum_editor_version: Option<Version>,
     pub name: String,
     pub description: String,
     pub files: Vec<ListedFile>,
+}
+
+impl ListedExtension {
+    /// Why this version of the editor cannot use it, if so.
+    pub fn obstacle(&self) -> Option<String> {
+        editor_requirement::obstacle(self.minimum_editor_version.as_ref())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
