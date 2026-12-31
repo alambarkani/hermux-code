@@ -70,6 +70,8 @@ cargo test
 
 The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames with a real language server. `cargo test rust_analyzer -- --ignored` checks colors, errors, suggestions, parameter hints, explanations and definitions with rust-analyzer.
 
+GitHub runs `cargo test` for every push and pull request.
+
 ## License
 
 [MIT](LICENSE). The bundled fonts and icons have licenses of their own: [JetBrains Mono](assets/fonts/JetBrainsMono-LICENSE.txt), [Codicons](assets/icons/codicon-LICENSE.txt) and [Seti](assets/icons/seti-LICENSE.txt).
