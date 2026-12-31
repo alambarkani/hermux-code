@@ -1,4 +1,4 @@
-# Release tags are left out, because the release workflow runs the same tests.
+# Release tags are left out. The release workflow checks that their commit has passed here.
 name: Test
 
 on:
@@ -9,9 +9,10 @@ on:
 permissions:
   contents: read
 
-# Newer commits of a branch replace the ones that are still being tested.
+# Newer commits of a branch replace the ones that are still being tested,
+# except on main, where each commit could be released.
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:

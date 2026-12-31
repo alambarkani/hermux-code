@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   release:
@@ -19,11 +20,16 @@ jobs:
           $packages = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages
           $version = ($packages | Where-Object name -eq "hermux-code").version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME, but the version is $version." }
-      - run: cargo test --workspace --locked
       - run: dotnet tool install --global wix --version 5.0.2
       - run: ./installer/build.ps1
         shell: pwsh
       - run: cargo build --release --locked --package release-signer
+      # After the build, so that tests which are still running have time to finish.
+      - name: Check that the tests have passed
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./installer/assert-tests-passed.ps1 -Repository $env:GITHUB_REPOSITORY -Commit $env:GITHUB_SHA
       # A step of its own, so that nothing that is compiled can read the key.
       - name: Sign
         env:

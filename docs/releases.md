@@ -52,7 +52,7 @@ Keep a copy of the private key and the password somewhere safe, and never commit
    git push origin main v0.2.0
    ```
 
-The workflow in `.github/workflows/release.yml` then runs the tests, builds and signs the files, and publishes the release. The version must be higher than the last one, because installed copies only move forward.
+The workflow in `.github/workflows/release.yml` then builds the files, makes sure that the tests of this commit have passed, signs the files and publishes the release. The tests run for every push, so a release is fastest when they are already done. If they are still running, it waits for them, and if they failed, nothing is published. The version must be higher than the last one, because installed copies only move forward.
 
 To build the same files on your computer, into `target\release-files`:
 
