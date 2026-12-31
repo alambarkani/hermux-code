@@ -166,6 +166,10 @@ impl HermuxApp {
                 minimap: !self.settings.minimap,
                 ..self.settings.clone()
             }),
+            Command::ToggleWordWrap => self.change_settings(Settings {
+                word_wrap: !self.settings.word_wrap,
+                ..self.settings.clone()
+            }),
             Command::ToggleBreadcrumbs => self.change_settings(Settings {
                 breadcrumbs: !self.settings.breadcrumbs,
                 ..self.settings.clone()

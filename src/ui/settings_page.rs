@@ -48,9 +48,10 @@ fn show_editor(ui: &mut Ui, theme: &ColorTheme, settings: &mut Settings) {
     setting_row(ui, theme, "Tab Size", "How many spaces a tab is wide.", |ui| {
         ui.add(DragValue::new(&mut settings.tab_size).range(1..=16).speed(0.05));
     });
-    let switches: [(&str, &str, &mut bool); 5] = [
+    let switches: [(&str, &str, &mut bool); 6] = [
         ("Insert Spaces", "The Tab key inserts spaces instead of a tab character.", &mut settings.insert_spaces),
         ("Detect Indentation", "Use the indentation found in a file when opening it.", &mut settings.detect_indentation),
+        ("Word Wrap", "Continue long lines in the next row instead of scrolling sideways.", &mut settings.word_wrap),
         ("Minimap", "Show an overview of the file next to the scroll bar.", &mut settings.minimap),
         ("Breadcrumbs", "Show the path and the current symbol above the text.", &mut settings.breadcrumbs),
         ("Indentation Guides", "Draw thin lines at each indentation level.", &mut settings.indent_guides),

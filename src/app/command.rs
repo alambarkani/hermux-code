@@ -102,12 +102,14 @@ commands! {
     FocusFirstGroup: Window, "View: Focus First Editor Group", [ctrl(Key::Num1)];
     FocusSecondGroup: Window, "View: Focus Second Editor Group", [ctrl(Key::Num2)];
     ToggleMinimap: Window, "View: Toggle Minimap", [];
+    ToggleWordWrap: Window, "View: Toggle Word Wrap", [alt(Key::Z)];
     ToggleBreadcrumbs: Window, "View: Toggle Breadcrumbs", [];
     ToggleFullScreen: Always, "View: Toggle Full Screen", [plain(Key::F11)];
     ZoomIn: Always, "View: Zoom In", [ctrl(Key::Equals), ctrl(Key::Plus), ctrl_shift(Key::Plus)];
     ZoomOut: Always, "View: Zoom Out", [ctrl(Key::Minus)];
     ResetZoom: Always, "View: Reset Zoom", [ctrl(Key::Num0)];
     ChangeLanguage: Window, "View: Change Language Mode", [after_ctrl_k(plain(Key::M))];
+    ChangeEncoding: Window, "View: Change File Encoding…", [];
     QuickOpen: Always, "Go: Go to File…", [ctrl(Key::P)];
     GoToSymbol: Window, "Go: Go to Symbol in Editor…", [ctrl_shift(Key::O)];
     GoToDefinition: Editor, "Go: Go to Definition", [plain(Key::F12)];
@@ -136,6 +138,8 @@ commands! {
     GitShowChanges: Window, "Git: Show File Changes", [];
     OpenSettings: Always, "Preferences: Open Settings", [ctrl(Key::Comma)];
     OpenSettingsFile: Window, "Preferences: Open Settings File", [];
+    OpenShortcuts: Window, "Preferences: Open Keyboard Shortcuts", [after_ctrl_k(ctrl(Key::S))];
+    OpenShortcutsFile: Window, "Preferences: Open Keyboard Shortcuts File", [];
     SelectTheme: Window, "Preferences: Color Theme", [after_ctrl_k(ctrl(Key::T))];
     OpenExtensionsFolder: Window, "Extensions: Open Extensions Folder", [];
     ReloadExtensions: Window, "Extensions: Reload Extensions", [];
