@@ -6,6 +6,7 @@ use super::widgets::paint_icon;
 use super::{fonts, icons, style};
 use crate::app::action::Action;
 use crate::app::command::Command;
+use crate::app::keymap::Keymap;
 use crate::theme::ColorTheme;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,7 +19,14 @@ pub enum SideView {
 }
 
 /// Draws the icons that switch the side bar. `active` is `None` while the side bar is hidden.
-pub fn show(ui: &mut Ui, theme: &ColorTheme, active: Option<SideView>, change_count: usize, actions: &mut Vec<Action>) {
+pub fn show(
+    ui: &mut Ui,
+    theme: &ColorTheme,
+    keymap: &Keymap,
+    active: Option<SideView>,
+    change_count: usize,
+    actions: &mut Vec<Action>,
+) {
     ui.spacing_mut().item_spacing.y = 4.0;
     let views = [
         (SideView::Explorer, icons::FILES, "Explorer", Command::ShowExplorer, 0),
@@ -34,16 +42,20 @@ pub fn show(ui: &mut Ui, theme: &ColorTheme, active: Option<SideView>, change_co
     ];
     for (view, icon, name, command, badge) in views {
         let is_active = active == Some(view);
-        if item(ui, theme, icon, name, Some(command), is_active, badge).clicked() {
+        let response = item(ui, theme, icon, name, is_active, badge);
+        if response.on_hover_text(keymap.with_label(name, command)).clicked() {
             actions.push(Action::Run(if is_active { Command::ToggleSidebar } else { command }));
         }
     }
     ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
-        if item(ui, theme, icons::SETTINGS, "Settings", Some(Command::OpenSettings), false, 0).clicked() {
-            actions.push(Action::Run(Command::OpenSettings));
-        }
-        if item(ui, theme, icons::COLOR_MODE, "Color Theme", Some(Command::SelectTheme), false, 0).clicked() {
-            actions.push(Action::Run(Command::SelectTheme));
+        for (icon, name, command) in [
+            (icons::SETTINGS, "Settings", Command::OpenSettings),
+            (icons::COLOR_MODE, "Color Theme", Command::SelectTheme),
+        ] {
+            let response = item(ui, theme, icon, name, false, 0);
+            if response.on_hover_text(keymap.with_label(name, command)).clicked() {
+                actions.push(Action::Run(command));
+            }
         }
     });
 }
@@ -53,7 +65,6 @@ fn item(
     theme: &ColorTheme,
     icon: char,
     name: &str,
-    command: Option<Command>,
     is_active: bool,
     badge: usize,
 ) -> Response {
@@ -76,11 +87,7 @@ fn item(
     if badge > 0 {
         paint_badge(ui, theme, pos2(rect.center().x + 9.0, rect.center().y + 8.0), badge);
     }
-    let shortcut = command.and_then(Command::shortcut_label);
-    response.on_hover_text(match shortcut {
-        Some(shortcut) => format!("{name} ({shortcut})"),
-        None => name.to_owned(),
-    })
+    response
 }
 
 /// A small pill with a number.

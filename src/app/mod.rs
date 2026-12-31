@@ -10,6 +10,7 @@ mod file_handler;
 mod folder_trust;
 mod action_handler;
 mod activity;
+pub mod keymap;
 mod language_reports;
 mod language_sync;
 mod layout;
@@ -17,7 +18,9 @@ mod navigation;
 mod open_folder;
 mod problems;
 mod recovery;
-mod shortcut;
+pub mod shortcut;
+mod shortcut_handler;
+pub mod shortcut_recording;
 mod symbol_rename;
 mod update_handler;
 #[cfg(test)]
@@ -33,12 +36,14 @@ use action::{Action, AfterQuitting};
 use buffer_store::BufferStore;
 use code_assist::{CodeAssist, ShownEditor};
 use editor_groups::EditorGroups;
+use keymap::Keymap;
 use language_reports::LanguageReports;
 use language_sync::DocumentSync;
 use navigation::NavigationHistory;
 use open_folder::OpenFolder;
 use problems::ProblemList;
 use shortcut::KeyPress;
+use shortcut_recording::ShortcutRecording;
 use symbol_rename::SymbolRename;
 
 use crate::docking::PanelPlacement;
@@ -70,6 +75,8 @@ pub struct HermuxApp {
     config: ConfigStore,
     settings: Settings,
     settings_modified: Option<std::time::SystemTime>,
+    keymap: Keymap,
+    shortcuts_modified: Option<std::time::SystemTime>,
     session: Session,
     /// What the session file has, to only write it after changes.
     saved_session: Session,
@@ -109,6 +116,7 @@ pub struct HermuxApp {
     dialog: Option<Dialog>,
     notifications: Notifications,
     pending_key: Option<KeyPress>,
+    shortcut_recording: Option<ShortcutRecording>,
     actions: Vec<Action>,
     session_saved_at: Instant,
     may_close: bool,
@@ -136,6 +144,8 @@ impl HermuxApp {
             unsaved_work: UnsavedWork::new(config.backups_folder()),
             config,
             settings,
+            keymap: Keymap::default(),
+            shortcuts_modified: None,
             theme,
             logo: load_logo(context, icon),
             folder: None,
@@ -167,6 +177,7 @@ impl HermuxApp {
             dialog: None,
             notifications: Notifications::default(),
             pending_key: None,
+            shortcut_recording: None,
             actions: Vec::new(),
             session_saved_at: Instant::now(),
             may_close: false,
@@ -181,6 +192,7 @@ impl HermuxApp {
         for error in [settings_error, trust_error].into_iter().flatten() {
             app.notifications.error(error);
         }
+        app.reload_shortcuts();
         app.load_extensions();
         if paths.is_empty() {
             if app.settings.restore_session {
@@ -285,6 +297,7 @@ impl HermuxApp {
         self.poll_background_work();
         self.handle_close_request();
         self.handle_dropped_files();
+        self.record_shortcut();
         self.handle_assist_keys();
         self.handle_shortcuts();
         self.show_window(ui);

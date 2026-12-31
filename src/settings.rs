@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::atomic_file;
 use crate::docking::PanelPlacement;
@@ -104,6 +106,9 @@ impl Session {
     }
 }
 
+/// What `shortcuts.json` has for each command, including entries that nobody can read.
+pub type ShortcutEntries = BTreeMap<String, Value>;
+
 /// Reads and writes the JSON files in the user's configuration folder.
 pub struct ConfigStore {
     folder: PathBuf,
@@ -125,6 +130,10 @@ impl ConfigStore {
 
     pub fn settings_path(&self) -> PathBuf {
         self.folder.join("settings.json")
+    }
+
+    pub fn shortcuts_path(&self) -> PathBuf {
+        self.folder.join("shortcuts.json")
     }
 
     pub fn extensions_folder(&self) -> PathBuf {
@@ -161,6 +170,22 @@ impl ConfigStore {
                      keeps your file as settings.broken.json. {error}")),
             ),
         }
+    }
+
+    /// Returns no changes when the file is missing, and an error message when it is broken.
+    pub fn load_shortcuts(&self) -> (ShortcutEntries, Option<String>) {
+        match read_json(&self.shortcuts_path()) {
+            Ok(entries) => (entries.unwrap_or_default(), None),
+            Err(error) => (
+                ShortcutEntries::default(),
+                Some(format!("Your shortcuts file could not be read, so the built-in shortcuts are used. Changing \
+                     a shortcut keeps your file as shortcuts.broken.json. {error}")),
+            ),
+        }
+    }
+
+    pub fn save_shortcuts(&self, entries: &ShortcutEntries) -> Result<()> {
+        self.write_json(&self.shortcuts_path(), entries)
     }
 
     /// Returns no changes when the file is missing, and an error message when it is broken.

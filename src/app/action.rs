@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 use super::command::Command;
+use super::shortcut::Shortcut;
 use crate::docking::{DockPanel, Edge, TabDropTarget, TabPosition};
 use crate::editor::buffer::BufferId;
 use crate::git::{FileChange, GitOperation};
@@ -66,6 +67,10 @@ pub enum Action {
     AskToReplaceInFiles,
     ReplaceInFiles,
     ChangeSettings(Box<Settings>),
+    /// Waits for keys to change a shortcut of the command, or to add one.
+    RecordShortcut { command: Command, replaced: Option<Shortcut> },
+    /// Replaces all shortcuts of the command.
+    ChangeShortcuts { command: Command, shortcuts: Vec<Shortcut> },
     SetTheme(ThemeKind),
     SetLanguage(&'static str),
     ToggleLineEnding,

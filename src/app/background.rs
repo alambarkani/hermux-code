@@ -68,6 +68,9 @@ impl HermuxApp {
         if paths.contains(&settings_path) {
             self.reload_settings();
         }
+        if paths.contains(&self.config.shortcuts_path()) {
+            self.reload_shortcuts();
+        }
     }
 
     /// Reloads files that other programs changed, unless that would lose edits.

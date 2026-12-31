@@ -8,6 +8,7 @@ use super::widgets::{ListRow, TextInput, highlighted_text};
 use super::{breadcrumbs, icons, style};
 use crate::app::action::{Action, Location};
 use crate::app::command::Command;
+use crate::app::keymap::Keymap;
 use crate::editor::highlighter::Symbol;
 use crate::fuzzy::{fuzzy_match, rank};
 use crate::theme::ColorTheme;
@@ -49,6 +50,7 @@ enum ItemIcon {
 
 /// What the list can search.
 pub struct QuickInputContext<'a> {
+    pub keymap: &'a Keymap,
     pub root: Option<&'a Path>,
     pub files: &'a [IndexedFile],
     pub symbols: Vec<(usize, Symbol)>,
@@ -253,7 +255,7 @@ impl QuickInput {
             Mode::Prompt { .. } => Vec::new(),
             Mode::Choices { choices, .. } => find_choices(&self.text, choices),
             Mode::Anything => match self.text.chars().next() {
-                Some('>') => find_commands(&self.text[1..]),
+                Some('>') => find_commands(&self.text[1..], source.keymap),
                 Some('@') => find_symbols(&self.text[1..], &source.symbols, theme),
                 Some(':') => find_line(&self.text[1..], source.line_count).into_iter().collect(),
                 _ => find_files(&self.text, source),
@@ -280,7 +282,7 @@ fn find_choices(query: &str, choices: &[Choice]) -> Vec<Item> {
         .collect()
 }
 
-fn find_commands(query: &str) -> Vec<Item> {
+fn find_commands(query: &str, keymap: &Keymap) -> Vec<Item> {
     rank(query, Command::ALL.iter().map(|command| command.label()), MAX_RESULTS)
         .into_iter()
         .map(|(index, found)| {
@@ -290,7 +292,7 @@ fn find_commands(query: &str) -> Vec<Item> {
                 positions: found.positions,
                 detail: String::new(),
                 icon: ItemIcon::None,
-                shortcut: command.shortcut_label(),
+                shortcut: keymap.label(command).map(str::to_owned),
                 action: Action::Run(command),
             }
         })
@@ -402,6 +404,7 @@ mod tests {
             label: "src/main.rs".to_owned(),
         }];
         let source = QuickInputContext {
+            keymap: &Keymap::default(),
             root: Some(Path::new("root")),
             files: &files,
             symbols: Vec::new(),

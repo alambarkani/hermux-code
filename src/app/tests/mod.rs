@@ -9,6 +9,7 @@ mod recovery;
 mod renaming;
 mod screenshots;
 mod search_filters;
+mod shortcuts;
 mod source_control;
 mod tools;
 mod updating;

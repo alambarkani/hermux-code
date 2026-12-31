@@ -5,10 +5,19 @@ use eframe::egui::{Align2, Color32, CornerRadius, Rect, RichText, TextureHandle,
 use super::fonts;
 use crate::app::action::Action;
 use crate::app::command::Command;
+use crate::app::keymap::Keymap;
 use crate::theme::ColorTheme;
 
 /// Shown in an editor area without tabs: the logo with the most useful shortcuts.
-pub fn show(ui: &mut Ui, theme: &ColorTheme, logo: &TextureHandle, has_folder: bool, recent: &[PathBuf], actions: &mut Vec<Action>) {
+pub fn show(
+    ui: &mut Ui,
+    theme: &ColorTheme,
+    keymap: &Keymap,
+    logo: &TextureHandle,
+    has_folder: bool,
+    recent: &[PathBuf],
+    actions: &mut Vec<Action>,
+) {
     let area = ui.available_rect_before_wrap();
     ui.painter()
         .rect_filled(area, CornerRadius::same(super::style::CARD_RADIUS), theme.color("editor.background"));
@@ -34,7 +43,7 @@ pub fn show(ui: &mut Ui, theme: &ColorTheme, logo: &TextureHandle, has_folder: b
             }
             ui.with_layout(eframe::egui::Layout::right_to_left(eframe::egui::Align::Center), |ui| {
                 ui.label(
-                    RichText::new(command.shortcut_label().unwrap_or_default())
+                    RichText::new(keymap.label(*command).unwrap_or_default())
                         .font(fonts::interface(12.0))
                         .color(theme.color("descriptionForeground")),
                 );

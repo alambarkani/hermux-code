@@ -32,6 +32,7 @@ codicons! {
     ELLIPSIS = '\u{ea7c}',
     ERROR = '\u{ea87}',
     INFO = '\u{ea74}',
+    KEYBOARD = '\u{ea65}',
     WARNING = '\u{ea6c}',
     EXTENSIONS = '\u{eae6}',
     FILES = '\u{eaf0}',

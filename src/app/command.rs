@@ -1,7 +1,7 @@
 use eframe::egui::Key;
 
 use super::shortcut::{
-    KeyPress, Shortcut, after_ctrl_k, alt, ctrl, ctrl_alt, ctrl_shift, plain, shift, shift_alt,
+    Shortcut, after_ctrl_k, alt, ctrl, ctrl_alt, ctrl_shift, plain, shift, shift_alt,
 };
 
 /// Where a command's shortcut is active.
@@ -34,8 +34,13 @@ macro_rules! commands {
                 match self { $(Self::$name => Scope::$scope),* }
             }
 
-            pub fn shortcuts(self) -> &'static [Shortcut] {
+            /// What users can change, see [`super::keymap::Keymap`] for the shortcuts that count.
+            pub fn built_in_shortcuts(self) -> &'static [Shortcut] {
                 match self { $(Self::$name => const { &[$($shortcut),*] }),* }
+            }
+
+            fn variant_name(self) -> &'static str {
+                match self { $(Self::$name => stringify!($name)),* }
             }
         }
     };
@@ -155,64 +160,36 @@ impl Command {
         label.split_once(": ").map_or(label, |(_, name)| name)
     }
 
-    pub fn shortcut_label(self) -> Option<String> {
-        self.shortcuts().first().map(|shortcut| shortcut.label())
+    /// The part before the name, such as `File`.
+    pub fn category(self) -> &'static str {
+        self.label().split_once(": ").map_or("", |(category, _)| category)
+    }
+
+    /// Name in `shortcuts.json`, such as `toggleWordWrap`.
+    pub fn file_key(self) -> String {
+        let name = self.variant_name();
+        name[..1].to_ascii_lowercase() + &name[1..]
+    }
+
+    pub fn from_file_key(key: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|command| command.file_key() == key)
     }
 
     /// The clipboard keys reach the focused widget as clipboard events instead of key presses.
-    fn is_handled_by_clipboard(self) -> bool {
+    pub fn is_handled_by_clipboard(self) -> bool {
         matches!(self, Self::Cut | Self::Copy | Self::Paste)
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum KeyLookup {
-    Run(Command),
-    /// The key press starts a two-part shortcut.
-    WaitForSecond,
-    None,
-}
-
-pub fn find_command(
-    pending: Option<KeyPress>,
-    pressed: KeyPress,
-    is_active: impl Fn(Scope) -> bool,
-) -> KeyLookup {
-    let candidates = || {
-        Command::ALL
-            .iter()
-            .filter(|command| is_active(command.scope()) && !command.is_handled_by_clipboard())
-            .flat_map(|command| command.shortcuts().iter().map(|shortcut| (*command, *shortcut)))
-    };
-    if let Some(first) = pending {
-        return candidates()
-            .find(|(_, shortcut)| shortcut.first == first && shortcut.second == Some(pressed))
-            .map_or(KeyLookup::None, |(command, _)| KeyLookup::Run(command));
-    }
-    let matching = || candidates().filter(|(_, shortcut)| shortcut.first == pressed);
-    if let Some((command, _)) = matching().find(|(_, shortcut)| shortcut.second.is_none()) {
-        KeyLookup::Run(command)
-    } else if matching().next().is_some() {
-        KeyLookup::WaitForSecond
-    } else {
-        KeyLookup::None
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use eframe::egui::Modifiers;
-
-    fn press(modifiers: Modifiers, key: Key) -> KeyPress {
-        KeyPress::new(modifiers, key)
-    }
 
     #[test]
     fn no_shortcut_is_used_twice() {
         let mut seen: Vec<(Shortcut, Command)> = Vec::new();
         for command in Command::ALL {
-            for shortcut in command.shortcuts() {
+            for shortcut in command.built_in_shortcuts() {
                 let other = seen.iter().find(|(used, _)| used == shortcut);
                 assert_eq!(other, None, "{command:?} uses {}", shortcut.label());
                 seen.push((*shortcut, *command));
@@ -221,29 +198,11 @@ mod tests {
     }
 
     #[test]
-    fn two_part_shortcuts_need_both_presses() {
-        let first = press(Modifiers::CTRL, Key::K);
-        let second = press(Modifiers::CTRL, Key::O);
-        assert_eq!(find_command(None, first, |_| true), KeyLookup::WaitForSecond);
-        assert_eq!(
-            find_command(Some(first), second, |_| true),
-            KeyLookup::Run(Command::OpenFolder)
-        );
-        assert_eq!(
-            find_command(None, second, |_| true),
-            KeyLookup::Run(Command::OpenFile)
-        );
-    }
-
-    #[test]
-    fn terminals_keep_keys_that_shells_use() {
-        let in_terminal = |scope| scope == Scope::Always;
-        let undo = press(Modifiers::CTRL, Key::Z);
-        assert_eq!(find_command(None, undo, in_terminal), KeyLookup::None);
-        let toggle = press(Modifiers::CTRL, Key::Backtick);
-        assert_eq!(
-            find_command(None, toggle, in_terminal),
-            KeyLookup::Run(Command::ToggleTerminal)
-        );
+    fn commands_are_found_by_their_name_in_the_file() {
+        assert_eq!(Command::ToggleWordWrap.file_key(), "toggleWordWrap");
+        for command in Command::ALL {
+            assert_eq!(Command::from_file_key(&command.file_key()), Some(*command));
+        }
+        assert_eq!(Command::from_file_key("ToggleWordWrap"), None);
     }
 }

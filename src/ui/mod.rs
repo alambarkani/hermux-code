@@ -14,6 +14,7 @@ pub mod quick_input;
 mod severity;
 pub mod rename_box;
 pub mod settings_page;
+pub mod shortcuts_page;
 pub mod status_bar;
 pub mod style;
 pub mod tab_bar;

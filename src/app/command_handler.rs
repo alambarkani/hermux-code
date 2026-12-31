@@ -1,18 +1,16 @@
 use std::path::Path;
 
-use eframe::egui::{Event, ViewportCommand};
+use eframe::egui::ViewportCommand;
 
 use super::HermuxApp;
 use super::action::{Action, Location};
-use super::command::{Command, KeyLookup, Scope, find_command};
-use super::shortcut::KeyPress;
+use super::command::Command;
 use crate::editor::highlighter::{line_comment_prefix, syntax_names};
 use crate::git::GitOperation;
 use crate::settings::Settings;
 use crate::theme::ThemeKind;
 use crate::ui::activity_bar::SideView;
 use crate::ui::dialog::{Dialog, DialogChoice};
-use crate::ui::editor::editor_id;
 use crate::docking::{DockPanel, Edge};
 use crate::ui::panels::terminal::TerminalPanel;
 use crate::ui::quick_input::{Choice, QuickInput};
@@ -21,53 +19,6 @@ use crate::workspace::relative_label;
 const ZOOM_STEP: f32 = 1.1;
 
 impl HermuxApp {
-    /// Runs commands for pressed shortcuts and hides those keys from the widgets.
-    pub(super) fn handle_shortcuts(&mut self) {
-        if self.dialog.is_some() || eframe::egui::Popup::is_any_open(&self.context) {
-            return;
-        }
-        let focused = self.context.memory(|memory| memory.focused());
-        let is_terminal_focused = focused == Some(TerminalPanel::focus_id());
-        let is_editor_focused = focused == Some(editor_id(self.groups.active_index()));
-        let is_active = |scope| match scope {
-            Scope::Always => true,
-            Scope::Window => !is_terminal_focused,
-            Scope::Editor => is_editor_focused,
-        };
-        let mut pending = self.pending_key;
-        let mut commands = Vec::new();
-        self.context.input_mut(|input| {
-            input.events.retain(|event| {
-                let Event::Key { key, pressed: true, modifiers, .. } = event else {
-                    return true;
-                };
-                let press = KeyPress::new(*modifiers, *key);
-                let was_waiting = pending.is_some();
-                match find_command(pending.take(), press, is_active) {
-                    KeyLookup::Run(command) => {
-                        commands.push(command);
-                        false
-                    }
-                    KeyLookup::WaitForSecond => {
-                        pending = Some(press);
-                        false
-                    }
-                    KeyLookup::None => !was_waiting,
-                }
-            });
-            // The second key of a shortcut such as Ctrl+K S must not be typed as well.
-            if self.pending_key.is_some() && !commands.is_empty() {
-                input.events.retain(|event| !matches!(event, Event::Text(_)));
-            }
-        });
-        self.pending_key = pending;
-        for command in commands {
-            self.quick_input = None;
-            self.symbol_rename = None;
-            self.run(command);
-        }
-    }
-
     pub(super) fn run(&mut self, command: Command) {
         match command {
             Command::NewFile => {
@@ -226,6 +177,8 @@ impl HermuxApp {
             Command::ClearTerminal => self.terminals.clear_active(),
             Command::OpenSettings => self.groups.show_settings(),
             Command::OpenSettingsFile => self.open_settings_file(),
+            Command::OpenShortcuts => self.groups.show_shortcuts(),
+            Command::OpenShortcutsFile => self.open_shortcuts_file(),
             Command::SelectTheme => self.choose_theme(),
             Command::OpenExtensionsFolder => self.open_extensions_folder(),
             Command::ReloadExtensions => self.reload_extensions(),

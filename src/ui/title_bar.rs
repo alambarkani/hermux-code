@@ -8,6 +8,7 @@ use super::widgets::{icon_button, paint_icon};
 use super::{fonts, icons, style};
 use crate::app::action::Action;
 use crate::app::command::Command;
+use crate::app::keymap::Keymap;
 use crate::theme::ColorTheme;
 
 const WINDOW_BUTTON_WIDTH: f32 = 46.0;
@@ -81,6 +82,7 @@ const MENUS: &[Menu] = &[
 
 pub struct TitleBar<'a> {
     pub theme: &'a ColorTheme,
+    pub keymap: &'a Keymap,
     pub logo: &'a TextureHandle,
     pub workspace_name: &'a str,
     pub can_go_back: bool,
@@ -91,7 +93,7 @@ impl TitleBar<'_> {
     pub fn show(self, ui: &mut Ui, actions: &mut Vec<Action>) {
         let rect = ui.max_rect();
         handle_window_drag(ui, rect);
-        let theme = self.theme;
+        let Self { theme, keymap, .. } = self;
         let row = |ui: &mut Ui, layout| {
             ui.new_child(UiBuilder::new().max_rect(rect).layout(layout))
         };
@@ -102,13 +104,13 @@ impl TitleBar<'_> {
         let whole_image = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         left.painter().image(self.logo.id(), logo, whole_image, Color32::WHITE);
         left.add_space(4.0);
-        show_menus(&mut left, theme, actions);
+        show_menus(&mut left, theme, keymap, actions);
         left.add_space(8.0);
         for (icon, command, is_enabled) in [
             (icons::ARROW_LEFT, Command::GoBack, self.can_go_back),
             (icons::ARROW_RIGHT, Command::GoForward, self.can_go_forward),
         ] {
-            left.add_enabled_ui(is_enabled, |ui| command_button(ui, theme, icon, command, actions));
+            left.add_enabled_ui(is_enabled, |ui| command_button(ui, theme, keymap, icon, command, actions));
         }
 
         let mut right = row(ui, Layout::right_to_left(Align::Center));
@@ -120,24 +122,30 @@ impl TitleBar<'_> {
             (icons::LAYOUT_PANEL, Command::TogglePanel),
             (icons::LAYOUT_SIDEBAR, Command::ToggleSidebar),
         ] {
-            command_button(&mut right, theme, icon, command, actions);
+            command_button(&mut right, theme, keymap, icon, command, actions);
         }
         let free = left.min_rect().right() + 12.0..=right.min_rect().left() - 12.0;
-        show_command_center(ui, rect, free, self.workspace_name, theme, actions);
+        let tooltip = keymap.with_label("Go to File", Command::QuickOpen);
+        if show_command_center(ui, rect, free, self.workspace_name, theme, &tooltip) {
+            actions.push(Action::Run(Command::QuickOpen));
+        }
     }
 }
 
-fn command_button(ui: &mut Ui, theme: &ColorTheme, icon: char, command: Command, actions: &mut Vec<Action>) {
-    let label = match command.shortcut_label() {
-        Some(shortcut) => format!("{} ({shortcut})", command.menu_label()),
-        None => command.menu_label().to_owned(),
-    };
-    if icon_button(ui, theme, icon, &label).clicked() {
+fn command_button(
+    ui: &mut Ui,
+    theme: &ColorTheme,
+    keymap: &Keymap,
+    icon: char,
+    command: Command,
+    actions: &mut Vec<Action>,
+) {
+    if icon_button(ui, theme, icon, &keymap.with_label(command.menu_label(), command)).clicked() {
         actions.push(Action::Run(command));
     }
 }
 
-fn show_menus(ui: &mut Ui, theme: &ColorTheme, actions: &mut Vec<Action>) {
+fn show_menus(ui: &mut Ui, theme: &ColorTheme, keymap: &Keymap, actions: &mut Vec<Action>) {
     // A menu bar takes all the width it can get, which would leave none for what follows it.
     let mut area = ui.available_rect_before_wrap();
     area.set_width(menus_width(ui));
@@ -155,7 +163,7 @@ fn show_menus(ui: &mut Ui, theme: &ColorTheme, actions: &mut Vec<Action>) {
                         ui.separator();
                     }
                     for command in *commands {
-                        command_menu_item(ui, *command, actions);
+                        command_menu_item(ui, keymap, *command, actions);
                     }
                 }
             });
@@ -173,9 +181,9 @@ fn menus_width(ui: &Ui) -> f32 {
 }
 
 /// A menu entry with the command's shortcut on the right.
-pub fn command_menu_item(ui: &mut Ui, command: Command, actions: &mut Vec<Action>) {
+pub fn command_menu_item(ui: &mut Ui, keymap: &Keymap, command: Command, actions: &mut Vec<Action>) {
     let mut button = Button::new(command.menu_label());
-    if let Some(shortcut) = command.shortcut_label() {
+    if let Some(shortcut) = keymap.label(command) {
         button = button.shortcut_text(shortcut);
     }
     if ui.add(button).clicked() {
@@ -184,24 +192,25 @@ pub fn command_menu_item(ui: &mut Ui, command: Command, actions: &mut Vec<Action
     }
 }
 
+/// Returns whether it was clicked.
 fn show_command_center(
     ui: &mut Ui,
     bar: Rect,
     free: std::ops::RangeInclusive<f32>,
     name: &str,
     theme: &ColorTheme,
-    actions: &mut Vec<Action>,
-) {
+    tooltip: &str,
+) -> bool {
     let (free_left, free_right) = (*free.start(), *free.end());
     let width = 550.0_f32.min(free_right - free_left);
     if width < MIN_COMMAND_CENTER_WIDTH {
-        return;
+        return false;
     }
     let left = (bar.center().x - width / 2.0).clamp(free_left, free_right - width);
     let rect = Rect::from_min_size(pos2(left, bar.center().y - 12.0), vec2(width, 24.0));
     let response = ui
         .interact(rect, Id::unique("command-center"), Sense::click())
-        .on_hover_text(format!("Go to File ({})", Command::QuickOpen.shortcut_label().unwrap_or_default()));
+        .on_hover_text(tooltip);
     let is_hovered = response.hovered();
     let border = if is_hovered {
         theme.color("commandCenter.activeBorder")
@@ -220,9 +229,7 @@ fn show_command_center(
     let start = rect.center().x - (galley.size().x + 20.0) / 2.0;
     paint_icon(painter, pos2(start + 7.0, rect.center().y), icons::SEARCH, 14.0, color);
     painter.galley(pos2(start + 20.0, rect.center().y - galley.size().y / 2.0), galley, color);
-    if response.clicked() {
-        actions.push(Action::Run(Command::QuickOpen));
-    }
+    response.clicked()
 }
 
 fn is_maximized(ui: &Ui) -> bool {

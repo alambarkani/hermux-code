@@ -3,11 +3,13 @@ use crate::editor::buffer::BufferId;
 use crate::ui::diff_view::DiffView;
 use crate::ui::editor::EditorViewState;
 use crate::ui::extension_page::{ExtensionPage, ExtensionSection};
+use crate::ui::shortcuts_page::ShortcutsPage;
 
 pub enum TabContent {
     Buffer(BufferId),
     Diff(Box<DiffView>),
     Settings,
+    Shortcuts(ShortcutsPage),
     Extension(Box<ExtensionPage>),
 }
 
@@ -45,6 +47,7 @@ impl Tab {
             (TabContent::Buffer(id), TabContent::Buffer(other)) => id == other,
             (TabContent::Diff(diff), TabContent::Diff(other)) => diff.path() == other.path(),
             (TabContent::Settings, TabContent::Settings) => true,
+            (TabContent::Shortcuts(_), TabContent::Shortcuts(_)) => true,
             (TabContent::Extension(page), TabContent::Extension(other)) => page.id() == other.id(),
             _ => false,
         }
@@ -210,6 +213,27 @@ impl EditorGroups {
                 self.insert(Tab::new(TabContent::Settings), false);
             }
         }
+    }
+
+    /// There is only one of these tabs in all groups, because only one shortcut can be recorded.
+    pub fn show_shortcuts(&mut self) {
+        let is_shortcuts = |tab: &Tab| matches!(tab.content, TabContent::Shortcuts(_));
+        let mut groups = self.groups.iter().enumerate();
+        let existing = groups.find_map(|(group, content)| Some((group, content.tabs.iter().position(is_shortcuts)?)));
+        match existing {
+            Some((group, tab)) => {
+                self.focus(group);
+                self.active_group_mut().active = tab;
+            }
+            None => {
+                self.insert(Tab::new(TabContent::Shortcuts(ShortcutsPage::default())), false);
+            }
+        }
+    }
+
+    pub fn shows_shortcuts(&self) -> bool {
+        let mut shown = self.groups.iter().filter_map(EditorGroup::active_tab);
+        shown.any(|tab| matches!(tab.content, TabContent::Shortcuts(_)))
     }
 
     pub fn show_diff(&mut self, view: DiffView) {

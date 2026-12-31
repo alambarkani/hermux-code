@@ -3,6 +3,7 @@ use eframe::egui::{Id, Key, Modifiers, Popup, RichText, ScrollArea, TextEdit, Ui
 use super::{header, hint, row_buttons};
 use crate::app::action::Action;
 use crate::app::command::Command;
+use crate::app::keymap::Keymap;
 use crate::git::{ChangeKind, FileChange, GitOperation, GitRepository, GitStatus};
 use crate::theme::ColorTheme;
 use crate::ui::diff_view::change_color;
@@ -36,7 +37,14 @@ fn wide_button(ui: &mut Ui, theme: &ColorTheme, label: &str, command: Command, a
 }
 
 impl SourceControlPanel {
-    pub fn show(&mut self, ui: &mut Ui, theme: &ColorTheme, repository: Option<&GitRepository>, actions: &mut Vec<Action>) {
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        theme: &ColorTheme,
+        keymap: &Keymap,
+        repository: Option<&GitRepository>,
+        actions: &mut Vec<Action>,
+    ) {
         header(ui, theme, "Source Control", |ui| {
             if repository.is_none_or(|repository| repository.status().is_none()) {
                 return;
@@ -53,7 +61,7 @@ impl SourceControlPanel {
                         ui.separator();
                     }
                     for command in commands {
-                        command_menu_item(ui, *command, actions);
+                        command_menu_item(ui, keymap, *command, actions);
                     }
                 }
             });

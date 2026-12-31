@@ -24,6 +24,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - Git: changes, staging, commits, branches, pull, push, change markers and side-by-side comparison
 - [Extensions](docs/extensions.md) that connect language servers, used for errors and warnings in the code (`F8`, `Ctrl+Shift+M`), suggestions while typing (`Ctrl+Space`), parameter hints, explanations under the pointer, going to definitions (`F12` or `Ctrl` and a click), colors by meaning and renaming symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
+- [Keyboard shortcuts](#keyboard-shortcuts) that you can change (`Ctrl+K Ctrl+S`)
 - Unsaved edits, also in files without a name, come back after a crash
 - Asks before language servers and Git may run programs of a [folder you have not trusted](#folder-trust)
 
@@ -32,9 +33,20 @@ It has no debugger or notebooks, and comes without any language servers.
 Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_CONFIG_DIR` to use another folder. It also has:
 
 - `backups`: copies of unsaved edits, written every two seconds and deleted once they are saved or discarded. If restored edits ever keep the editor from starting, move this folder away.
+- `shortcuts.json`: the [keyboard shortcuts](#keyboard-shortcuts) that you have changed.
 - `folder-trust.json`: which folders you trust, and which not.
 - `crash.log`: why the editor crashed, also under **Help: Open Crash Log**. Error messages can contain parts of your text. The file stays on your computer.
-- `settings.broken.json`: your settings file, if it could not be read when a setting was changed.
+- `settings.broken.json`: your settings file, if it could not be read when a setting was changed. `shortcuts.broken.json` is the same for your shortcuts.
+
+## Keyboard shortcuts
+
+**Preferences: Open Keyboard Shortcuts** lists all commands, and lets you change, add, remove and reset their shortcuts. What differs from the built-in shortcuts is stored in `shortcuts.json`, which you can also edit yourself:
+
+```json
+{ "toggleWordWrap": ["Alt+W"], "save": ["Ctrl+S", "Ctrl+K Ctrl+W"], "zoomIn": [] }
+```
+
+A list replaces all built-in shortcuts of its command, and an empty one removes them. Point at a command on the page to see its name in the file. A shortcut is one key press or two in a row, and starts with `Ctrl`, `Alt` or a function key. If two commands have the same shortcut, yours goes before a built-in one. The keys for Cut, Copy and Paste are fixed.
 
 ## Folder trust
 

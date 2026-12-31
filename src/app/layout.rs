@@ -8,6 +8,7 @@ use super::code_assist::ShownEditor;
 use super::buffer_store::BufferStore;
 use super::command::Command;
 use super::editor_groups::{EditorGroup, Tab, TabContent};
+use super::keymap::Keymap;
 use crate::docking::{Axis, DockPanel, Edge};
 use crate::git::GitRepository;
 use crate::theme::ColorTheme;
@@ -17,9 +18,9 @@ use crate::ui::diff_view::change_color;
 use crate::ui::extension_page::ExtensionContext;
 use crate::ui::quick_input::{QuickInputContext, QuickInputResult};
 use crate::ui::status_bar::StatusBar;
-use crate::ui::tab_bar::TabLabel;
+use crate::ui::tab_bar::{TabBar, TabLabel};
 use crate::ui::title_bar::{self, TitleBar, command_menu_item};
-use crate::ui::{breadcrumbs, docking, editor, icons, settings_page, style, tab_bar, welcome};
+use crate::ui::{breadcrumbs, docking, editor, icons, settings_page, style, welcome};
 use crate::workspace::relative_label;
 
 impl HermuxApp {
@@ -80,7 +81,7 @@ impl HermuxApp {
                 let changes = repository
                     .and_then(GitRepository::status)
                     .map_or(0, |status| status.change_count());
-                activity_bar::show(ui, &self.theme, active, changes, &mut self.actions);
+                activity_bar::show(ui, &self.theme, &self.keymap, active, changes, &mut self.actions);
             })
             .response
             .rect
@@ -145,6 +146,7 @@ impl HermuxApp {
         let name = self.workspace_name();
         TitleBar {
             theme: &self.theme,
+            keymap: &self.keymap,
             logo: &self.logo,
             workspace_name: &name,
             can_go_back: self.history.can_go_back(),
@@ -183,7 +185,7 @@ impl HermuxApp {
             }
             SideView::SourceControl => {
                 let repository = self.folder.as_ref().map(|folder| &folder.repository);
-                self.source_control.show(ui, theme, repository, actions);
+                self.source_control.show(ui, theme, &self.keymap, repository, actions);
             }
             SideView::Extensions => {
                 self.marketplace.load_if_outdated();
@@ -223,11 +225,19 @@ impl HermuxApp {
         ui.spacing_mut().item_spacing.y = 0.0;
         if group.tabs.is_empty() {
             let recent = &self.session.recent_folders;
-            welcome::show(ui, &self.theme, &self.logo, root.is_some(), recent, &mut self.actions);
+            welcome::show(ui, &self.theme, &self.keymap, &self.logo, root.is_some(), recent, &mut self.actions);
             return;
         }
         let labels = tab_labels(group, &self.buffers, repository, root.as_deref(), &self.theme);
-        tab_bar::show(ui, &self.theme, index, &labels, group.active, is_focused, &mut self.actions);
+        TabBar {
+            theme: &self.theme,
+            keymap: &self.keymap,
+            group: index,
+            labels: &labels,
+            active: group.active,
+            is_group_focused: is_focused,
+        }
+        .show(ui, &mut self.actions);
 
         let Some(tab) = group.active_tab_mut() else {
             return;
@@ -235,6 +245,9 @@ impl HermuxApp {
         let id = editor::editor_id(index);
         match &mut tab.content {
             TabContent::Settings => settings_page::show(ui, &self.theme, &self.settings, &mut self.actions),
+            TabContent::Shortcuts(page) => {
+                page.show(ui, &self.theme, &self.keymap, self.shortcut_recording.as_ref(), &mut self.actions);
+            }
             TabContent::Extension(page) => {
                 let context = ExtensionContext {
                     installed: &self.extensions,
@@ -262,7 +275,7 @@ impl HermuxApp {
                 if shown.is_definition_wanted {
                     self.actions.push(Action::Run(Command::GoToDefinition));
                 }
-                shown.response.context_menu(|ui| show_editor_menu(ui, &mut self.actions));
+                shown.response.context_menu(|ui| show_editor_menu(ui, &self.keymap, &mut self.actions));
                 if shown.has_focus || is_focused {
                     self.shown_editor = Some(ShownEditor { buffer: *buffer_id, response: shown });
                 }
@@ -274,6 +287,7 @@ impl HermuxApp {
         if let Some(mut input) = self.quick_input.take() {
             let buffer = self.active_buffer_id().and_then(|id| self.buffers.get(id));
             let source = QuickInputContext {
+                keymap: &self.keymap,
                 root: self.folder.as_ref().map(|folder| folder.root.as_path()),
                 files: self.folder.as_ref().map_or(&[], |folder| folder.index.files().as_slice()),
                 symbols: buffer.map_or_else(Vec::new, |buffer| {
@@ -336,6 +350,16 @@ fn tab_labels(
                 is_preview: false,
                 path: None,
             },
+            TabContent::Shortcuts(_) => TabLabel {
+                title: "Keyboard Shortcuts".to_owned(),
+                icon: (icons::KEYBOARD, theme.color("icon.foreground")),
+                uses_file_icon: false,
+                tooltip: "Keyboard Shortcuts".to_owned(),
+                change: None,
+                is_dirty: false,
+                is_preview: false,
+                path: None,
+            },
             TabContent::Extension(page) => TabLabel {
                 title: page.name().to_owned(),
                 icon: (icons::EXTENSIONS, theme.color("icon.foreground")),
@@ -390,7 +414,7 @@ fn show_conflict_bar(ui: &mut Ui, id: crate::editor::buffer::BufferId, actions: 
     });
 }
 
-fn show_editor_menu(ui: &mut Ui, actions: &mut Vec<Action>) {
+fn show_editor_menu(ui: &mut Ui, keymap: &Keymap, actions: &mut Vec<Action>) {
     ui.set_min_width(240.0);
     let sections: [&[Command]; 3] = [
         &[Command::Cut, Command::Copy, Command::Paste],
@@ -402,7 +426,7 @@ fn show_editor_menu(ui: &mut Ui, actions: &mut Vec<Action>) {
             ui.separator();
         }
         for command in commands {
-            command_menu_item(ui, *command, actions);
+            command_menu_item(ui, keymap, *command, actions);
         }
     }
 }

@@ -4,6 +4,7 @@ use eframe::egui::ViewportCommand;
 
 use super::HermuxApp;
 use super::action::{Action, AfterQuitting};
+use super::shortcut_recording::ShortcutRecording;
 use crate::editor::editing::Indentation;
 use crate::editor::highlighter::find_syntax;
 use crate::editor::text_file::{LineEnding, modified_time};
@@ -75,6 +76,10 @@ impl HermuxApp {
             Action::AskToReplaceInFiles => self.ask_to_replace_in_files(),
             Action::ReplaceInFiles => self.replace_in_files(),
             Action::ChangeSettings(settings) => self.change_settings(*settings),
+            Action::RecordShortcut { command, replaced } => {
+                self.shortcut_recording = Some(ShortcutRecording::new(command, replaced));
+            }
+            Action::ChangeShortcuts { command, shortcuts } => self.change_shortcuts(command, &shortcuts),
             Action::SetTheme(theme) => self.change_settings(Settings {
                 theme,
                 ..self.settings.clone()

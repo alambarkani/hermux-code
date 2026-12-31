@@ -235,6 +235,9 @@ impl HermuxApp {
         if path == self.config.settings_path() {
             self.reload_settings();
         }
+        if path == self.config.shortcuts_path() {
+            self.reload_shortcuts();
+        }
         true
     }
 
@@ -440,7 +443,7 @@ impl HermuxApp {
         match &tab.content {
             TabContent::Buffer(id) => self.buffers.get(*id)?.document.path().map(PathBuf::from),
             TabContent::Diff(diff) => Some(diff.path().to_path_buf()),
-            TabContent::Settings | TabContent::Extension(_) => None,
+            TabContent::Settings | TabContent::Shortcuts(_) | TabContent::Extension(_) => None,
         }
     }
 }
