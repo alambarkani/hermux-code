@@ -134,6 +134,7 @@ impl HermuxApp {
             Command::ZoomOut => self.zoom(1.0 / ZOOM_STEP),
             Command::ResetZoom => self.context.set_zoom_factor(1.0),
             Command::ChangeLanguage => self.choose_language(),
+            Command::ChangeEncoding => self.change_encoding(),
             Command::QuickOpen => self.open_quick_input(""),
             Command::GoToSymbol => self.open_quick_input("@"),
             Command::GoToLine => self.open_quick_input(":"),

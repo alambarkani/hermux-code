@@ -5,6 +5,8 @@ use std::sync::Arc;
 use crate::editor::buffer::{Buffer, BufferId};
 use crate::editor::document::Document;
 use crate::editor::editing::Indentation;
+use crate::editor::text_decoding::Decoding;
+use crate::editor::text_encoding::TextEncoding;
 use crate::editor::text_file::{self, LoadError};
 use crate::settings::Settings;
 use crate::theme::CodeTheme;
@@ -41,11 +43,19 @@ impl BufferStore {
             .map(|buffer| buffer.id)
     }
 
-    pub fn open(&mut self, path: &Path, theme: &Arc<CodeTheme>, settings: &Settings) -> Result<BufferId, LoadError> {
+    /// Detects the encoding unless one is chosen, which has no effect on files that are already open.
+    pub fn open(
+        &mut self,
+        path: &Path,
+        chosen_encoding: Option<TextEncoding>,
+        theme: &Arc<CodeTheme>,
+        settings: &Settings,
+    ) -> Result<BufferId, LoadError> {
         if let Some(id) = self.find(path) {
             return Ok(id);
         }
-        let loaded = text_file::load(path)?;
+        let detected = Decoding::Detected { fallback: settings.fallback_encoding };
+        let loaded = text_file::load(path, chosen_encoding.map_or(detected, Decoding::Chosen))?;
         Ok(self.add_file(Document::from_loaded(path.to_path_buf(), loaded), theme, settings))
     }
 

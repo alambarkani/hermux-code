@@ -9,7 +9,7 @@ use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use ropey::Rope;
 use serde_json::{Value, json};
 
-use super::ServerConfig;
+use super::{ServerConfig, Workspace};
 use super::abilities::{Abilities, client_capabilities};
 use super::connection::{Connection, PendingAnswer};
 use super::documents::{path_of, uri_of};
@@ -53,7 +53,7 @@ pub enum ServerEvent {
 /// Owns the connection to one server on a thread of its own.
 pub struct Worker {
     config: ServerConfig,
-    root: Option<PathBuf>,
+    workspace: Workspace,
     launch: Launch,
     events: Sender<Event>,
     documents: Vec<OpenDocument>,
@@ -73,14 +73,14 @@ pub struct Worker {
 impl Worker {
     pub fn new(
         config: ServerConfig,
-        root: Option<PathBuf>,
+        workspace: Workspace,
         launch: Launch,
         events: Sender<Event>,
         typing_triggers: Arc<Mutex<TypingTriggers>>,
     ) -> Self {
         Self {
             config,
-            root,
+            workspace,
             launch,
             events,
             documents: Vec::new(),
@@ -231,7 +231,7 @@ impl Worker {
         self.last_connection += 1;
         let (id, events) = (self.last_connection, self.events.clone());
         thread::spawn(move || forward_messages(launched.output, id, &events));
-        let mut connection = Connection::new(launched.input, launched.process);
+        let mut connection = Connection::new(launched.input, launched.process, self.workspace.fallback_encoding);
         connection.request("initialize", self.initialize_parameters(), PendingAnswer::Initialize);
         self.connection = Some(connection);
         Ok(())
@@ -241,7 +241,7 @@ impl Worker {
         let mut parameters = json!({
             "processId": std::process::id(),
             "clientInfo": {"name": "HermuxCode", "version": env!("CARGO_PKG_VERSION")},
-            "rootUri": self.root.as_deref().and_then(|root| uri_of(root).ok()),
+            "rootUri": self.workspace.root.as_deref().and_then(|root| uri_of(root).ok()),
             "workspaceFolders": self.workspace_folders(),
             "capabilities": client_capabilities(),
         });
@@ -252,7 +252,7 @@ impl Worker {
     }
 
     fn workspace_folders(&self) -> Value {
-        let folder = self.root.as_deref().and_then(|root| {
+        let folder = self.workspace.root.as_deref().and_then(|root| {
             let name = root.file_name().unwrap_or(root.as_os_str()).to_string_lossy();
             Some(json!([{"uri": uri_of(root).ok()?, "name": name}]))
         });

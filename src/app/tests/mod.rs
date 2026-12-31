@@ -1,6 +1,7 @@
 mod code_assist;
 mod driver;
 mod editing;
+mod encodings;
 mod extensions;
 mod files;
 mod folder_trust;

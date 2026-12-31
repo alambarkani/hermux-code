@@ -3,6 +3,7 @@ use std::path::Path;
 
 use super::*;
 use crate::editor::document::{Edit, EditKind};
+use crate::editor::text_encoding::TextEncoding;
 use crate::editor::text_file::LineEnding;
 
 fn edited(text: &str) -> Document {
@@ -21,13 +22,28 @@ fn backups_survive_a_crash_with_everything_that_belongs_to_them() {
     let parent = tempfile::tempdir().unwrap();
     let mut document = edited("a \"quoted\"\n\u{1f600}\t\u{7}");
     document.set_path("C:/folder/a.txt".into());
-    document.format = FileFormat { line_ending: LineEnding::Lf, has_bom: true };
+    document.format = FileFormat { line_ending: LineEnding::Lf, encoding: TextEncoding::Utf16Be, has_bom: true };
     document.modified_on_disk = Some(std::time::SystemTime::now());
     let mut work = UnsavedWork::new(parent.path().to_path_buf());
     work.update([(1, &document)].into_iter()).unwrap();
     drop(work);
     let backups = UnsavedWork::new(parent.path().to_path_buf()).find_leftovers().backups;
     assert_eq!(backups, [Backup::of(&document)]);
+}
+
+#[test]
+fn backups_of_version_0_9_are_read_as_utf8() {
+    let parent = tempfile::tempdir().unwrap();
+    let folder = parent.path().join("1-1");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("lock"), "").unwrap();
+    let written_by_0_9 = r#"{"path":"C:/a.txt","format":{"line_ending":"CrLf","has_bom":true},
+        "modifiedOnDisk":{"secs_since_epoch":1,"nanos_since_epoch":0},"cursor":1,"text":"caf\u00e9"}"#;
+    fs::write(folder.join("1.json"), written_by_0_9).unwrap();
+    let leftovers = UnsavedWork::new(parent.path().to_path_buf()).find_leftovers();
+    let [backup] = leftovers.backups.as_slice() else { panic!("{:?}", leftovers.unreadable) };
+    let format = FileFormat { line_ending: LineEnding::CrLf, encoding: TextEncoding::Utf8, has_bom: true };
+    assert_eq!((backup.format, backup.chosen_encoding, backup.text.to_string()), (format, None, "caf\u{e9}".to_owned()));
 }
 
 #[test]

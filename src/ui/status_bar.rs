@@ -123,8 +123,9 @@ impl StatusBar<'_> {
         if item(ui, theme, None, ending, "Switch Between LF and CRLF").clicked() {
             actions.push(Action::ToggleLineEnding);
         }
-        let encoding = if document.format.has_bom { "UTF-8 with BOM" } else { "UTF-8" };
-        item(ui, theme, None, encoding, "Encoding");
+        if item(ui, theme, None, document.format.encoding_label(), "Change File Encoding").clicked() {
+            actions.push(Action::Run(Command::ChangeEncoding));
+        }
         let indentation = buffer.indentation;
         let name = if indentation.uses_spaces { "Spaces" } else { "Tab Size" };
         let response = item(ui, theme, None, &format!("{name}: {}", indentation.width), "Change Indentation");

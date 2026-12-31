@@ -6,7 +6,9 @@ use anyhow::Result;
 use crossbeam_channel::{Receiver, Sender, unbounded};
 
 use super::command::run_git;
+use super::original_text::{OriginalRequest, OriginalText};
 use super::status::{ChangeKind, FileChange, GitStatus};
+use crate::editor::text_encoding::TextEncoding;
 
 /// Something the user can do to the repository.
 #[derive(Clone, Debug)]
@@ -27,28 +29,19 @@ pub enum GitOperation {
 enum Request {
     Refresh,
     Run(GitOperation),
-    LoadOriginal(String),
+    LoadOriginal(OriginalRequest),
 }
 
 enum Reply {
     Status(Option<Snapshot>),
     Finished(Option<String>),
-    Original(String, Option<String>),
+    Original(OriginalRequest, Option<String>),
 }
 
 struct Snapshot {
     top_level: PathBuf,
     status: GitStatus,
     branches: Vec<String>,
-}
-
-/// The committed version of a file, as far as it is known.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum OriginalText {
-    Loading,
-    /// The file is new or its committed version is not text.
-    Missing,
-    Loaded(String),
 }
 
 /// The repository around the open folder. All Git commands run on one worker thread, in order.
@@ -58,7 +51,7 @@ pub struct GitRepository {
     snapshot: Option<Snapshot>,
     has_loaded: bool,
     running_operations: usize,
-    originals: HashMap<String, OriginalText>,
+    originals: HashMap<OriginalRequest, OriginalText>,
     originals_revision: u64,
     is_held_back: bool,
 }
@@ -122,9 +115,9 @@ impl GitRepository {
                     self.running_operations = self.running_operations.saturating_sub(1);
                     errors.extend(error);
                 }
-                Reply::Original(path, text) => {
+                Reply::Original(request, text) => {
                     let original = text.map_or(OriginalText::Missing, OriginalText::Loaded);
-                    self.originals.insert(path, original);
+                    self.originals.insert(request, original);
                     self.originals_revision += 1;
                 }
             }
@@ -191,14 +184,20 @@ impl GitRepository {
         self.originals_revision
     }
 
-    /// The committed text of a file. Asks for it in the background the first time.
-    pub fn original_text(&mut self, path: &Path) -> Option<&OriginalText> {
-        let relative = self.relative_path(path)?;
-        if !self.originals.contains_key(&relative) {
-            self.originals.insert(relative.clone(), OriginalText::Loading);
-            let _ = self.sender.send(Request::LoadOriginal(relative.clone()));
+    /// The committed text of a file, read in the encoding of its current text. The fallback is for
+    /// versions from before it was converted. Asks for the text in the background the first time.
+    pub fn original_text(
+        &mut self,
+        path: &Path,
+        encoding: TextEncoding,
+        fallback: TextEncoding,
+    ) -> Option<&OriginalText> {
+        let request = OriginalRequest { path: self.relative_path(path)?, encoding, fallback };
+        if !self.originals.contains_key(&request) {
+            self.originals.insert(request.clone(), OriginalText::Loading);
+            let _ = self.sender.send(Request::LoadOriginal(request.clone()));
         }
-        self.originals.get(&relative)
+        self.originals.get(&request)
     }
 }
 
@@ -219,12 +218,10 @@ fn serve(root: &Path, requests: &Receiver<Request>, replies: &Sender<Reply>, wak
                 let _ = replies.send(finished);
                 replies.send(Reply::Status(load_snapshot(root).ok()))
             }
-            Request::LoadOriginal(path) => {
-                let text = run_git(root, &["show", &format!("HEAD:{path}")], None)
-                    .ok()
-                    .and_then(|bytes| String::from_utf8(bytes).ok())
-                    .map(|text| text.replace("\r\n", "\n"));
-                replies.send(Reply::Original(path, text))
+            Request::LoadOriginal(request) => {
+                let bytes = run_git(root, &["show", &format!("HEAD:{}", request.path)], None).ok();
+                let text = bytes.and_then(|bytes| request.decode(&bytes));
+                replies.send(Reply::Original(request, text))
             }
         };
         if sent.is_err() {
@@ -382,9 +379,11 @@ mod tests {
         assert_eq!(test.repository.branches(), ["main"]);
 
         fs::write(&file, "two\n").unwrap();
-        test.repository.original_text(&file);
+        let (utf8, fallback) = (TextEncoding::Utf8, TextEncoding::WESTERN);
+        test.repository.original_text(&file, utf8, fallback);
         test.wait_until(|repository| !repository.originals.values().any(|text| *text == OriginalText::Loading));
-        assert_eq!(test.repository.original_text(&file), Some(&OriginalText::Loaded("one\n".to_owned())));
+        let original = test.repository.original_text(&file, utf8, fallback);
+        assert_eq!(original, Some(&OriginalText::Loaded("one\n".to_owned())));
         test.run(GitOperation::Discard(paths));
         assert_eq!(fs::read_to_string(&file).unwrap().trim(), "one");
     }

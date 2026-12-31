@@ -2,6 +2,7 @@ use super::HermuxApp;
 use crate::editor::buffer::{Buffer, BufferId};
 use crate::editor::document::{Document, Edit, EditKind};
 use crate::editor::selection::Selection;
+use crate::editor::text_decoding::Decoding;
 use crate::editor::text_file::{self, LoadedText};
 use crate::recovery::Backup;
 
@@ -61,13 +62,23 @@ impl HermuxApp {
 
     fn restore_backup(&mut self, backup: Backup) -> BufferId {
         let (theme, settings) = (&self.theme.code, &self.settings);
-        let opened = backup.path.as_deref().map(|path| self.buffers.open(path, theme, settings));
+        let open = |path| self.buffers.open(path, backup.chosen_encoding, theme, settings);
+        let opened = backup.path.as_deref().map(open);
         let id = match (opened, &backup.path) {
             (Some(Err(_)), Some(path)) => return self.restore_lost_file(path.clone(), backup),
             (Some(Ok(id)), _) if self.buffers.get(id).is_some_and(|buffer| !buffer.document.is_dirty()) => id,
             // Also when two programs had unsaved changes in the same file, to keep both.
             _ => self.buffers.open_untitled(theme, settings),
         };
+        let is_read_differently = |buffer: &Buffer| {
+            let document = &buffer.document;
+            document.path().is_some() && document.chosen_encoding() != backup.chosen_encoding
+        };
+        if let Some(encoding) = backup.chosen_encoding
+            && self.buffers.get(id).is_some_and(is_read_differently)
+        {
+            self.read_again(id, Decoding::Chosen(encoding));
+        }
         if let Some(buffer) = self.buffers.get_mut(id) {
             apply_backup(buffer, backup);
         }
@@ -80,6 +91,8 @@ impl HermuxApp {
             text: backup.text.to_string(),
             format: backup.format,
             modified: backup.modified_on_disk,
+            chosen_encoding: backup.chosen_encoding,
+            is_lossy: false,
         };
         let mut document = Document::from_loaded(path, loaded);
         document.mark_unsaved();

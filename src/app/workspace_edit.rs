@@ -3,6 +3,8 @@ use std::path::Path;
 use super::HermuxApp;
 use crate::editor::buffer::BufferId;
 use crate::editor::document::{Document, Edit};
+use crate::editor::text_decoding::Decoding;
+use crate::editor::text_encoding::TextEncoding;
 use crate::editor::text_file::{self, FileFormat};
 use crate::language::rename::FileEdits;
 use crate::language::text::{TextEdit, TextPosition};
@@ -70,15 +72,19 @@ impl HermuxApp {
             let edits = document_edits(&buffer.document, &file.edits).ok_or(OUTDATED)?;
             return Ok(PreparedFile::Open { id: buffer.id, edits });
         }
-        let (document, format) = load(&file.path)?;
+        let (document, format) = load(&file.path, self.settings.fallback_encoding)?;
         let edits = document_edits(&document, &file.edits).ok_or(OUTDATED)?;
         Ok(PreparedFile::Closed { document: Box::new(document), format, edits })
     }
 }
 
-fn load(path: &Path) -> Result<(Document, FileFormat), String> {
-    let loaded = text_file::load(path).map_err(|error| error.to_string())?;
+fn load(path: &Path, fallback: TextEncoding) -> Result<(Document, FileFormat), String> {
+    let loaded = text_file::load(path, Decoding::Detected { fallback }).map_err(|error| error.to_string())?;
     let format = loaded.format;
+    if format.encoding != TextEncoding::Utf8 {
+        // Language servers read files as UTF-8, so the edits could be meant for other characters.
+        return Err(format!("it is stored as {}. Open it and try again", format.encoding.name()));
+    }
     Ok((Document::from_loaded(path.to_path_buf(), loaded), format))
 }
 

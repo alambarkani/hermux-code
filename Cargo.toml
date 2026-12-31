@@ -17,6 +17,7 @@ dirs = "6"
 # Without "clipboard" and "links", copying stays inside of the application and links do nothing, both silently.
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "persistence"] }
 egui_commonmark = { version = "0.27", default-features = false, features = ["pulldown_cmark"] }
+encoding_rs = "0.8"
 flate2 = "1"
 globset = "0.4"
 grep-regex = "0.1"

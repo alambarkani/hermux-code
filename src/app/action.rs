@@ -7,6 +7,7 @@ use super::command::Command;
 use super::shortcut::Shortcut;
 use crate::docking::{DockPanel, Edge, TabDropTarget, TabPosition};
 use crate::editor::buffer::BufferId;
+use crate::editor::text_encoding::TextEncoding;
 use crate::git::{FileChange, GitOperation};
 use crate::settings::Settings;
 use crate::theme::ThemeKind;
@@ -74,6 +75,15 @@ pub enum Action {
     SetTheme(ThemeKind),
     SetLanguage(&'static str),
     ToggleLineEnding,
+    ChooseEncodingForReading(PathBuf),
+    ChooseEncodingForSaving(BufferId),
+    /// Asks before unsaved changes would get lost.
+    OpenWithEncoding { path: PathBuf, encoding: TextEncoding },
+    /// Loses unsaved changes.
+    ReopenWithEncoding { id: BufferId, encoding: TextEncoding },
+    SaveWithEncoding { id: BufferId, encoding: TextEncoding, has_bom: bool },
+    /// Replaces bytes of the file that could not be read.
+    SaveDespiteLosses(BufferId),
     SetIndentation { uses_spaces: bool, width: usize },
     /// Extensions are named by their folder, which is also their id in the marketplace.
     OpenExtension { id: String, section: ExtensionSection },

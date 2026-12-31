@@ -56,6 +56,10 @@ impl Peer {
     }
 }
 
+fn workspace(root: Option<&Path>) -> Workspace {
+    Workspace { root: root.map(Path::to_path_buf), fallback_encoding: TextEncoding::WESTERN }
+}
+
 struct Fixture {
     folder: TempDir,
     server: LspServer,
@@ -74,7 +78,7 @@ impl Fixture {
                 .unwrap();
             Ok(Launched { input: Box::new(input), output: Box::new(output), process: None })
         });
-        let server = LspServer::with_launcher(config(folder.path()), Some(folder.path().to_path_buf()), launch);
+        let server = LspServer::with_launcher(config(folder.path()), workspace(Some(folder.path())), launch);
         Self { folder, server, peers }
     }
 
@@ -227,7 +231,7 @@ fn a_missing_program_is_only_tried_again_for_a_rename() {
         Err("not installed".to_owned())
     });
     let (_, peers) = unbounded();
-    let server = LspServer::with_launcher(config(folder.path()), None, launch);
+    let server = LspServer::with_launcher(config(folder.path()), workspace(None), launch);
     let fixture = Fixture { folder, server, peers };
     for text in ["a", "ab", "abc"] {
         fixture.server.update_documents(vec![fixture.open("a.rs", text)]);

@@ -8,9 +8,9 @@ pub fn document(text: &str) -> Document {
         text: text.to_owned(),
         format: FileFormat {
             line_ending: LineEnding::Lf,
-            has_bom: false,
+            ..FileFormat::default()
         },
-        modified: None,
+        ..LoadedText::default()
     };
     Document::from_loaded(PathBuf::from("test.txt"), loaded)
 }

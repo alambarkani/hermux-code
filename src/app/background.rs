@@ -8,7 +8,11 @@ use eframe::egui::ViewportCommand;
 use super::HermuxApp;
 use super::action::{Action, AfterQuitting};
 use super::editor_groups::TabContent;
+use super::encoding_handler::SaveTrigger;
 use super::navigation::Place;
+use crate::editor::document::Document;
+use crate::editor::text_decoding::Decoding;
+use crate::editor::text_encoding::TextEncoding;
 use crate::editor::text_file;
 use crate::git::OriginalText;
 use crate::settings::{OpenFile, Session};
@@ -85,7 +89,7 @@ impl HermuxApp {
             }
             if buffer.document.is_dirty() {
                 buffer.has_disk_conflict = true;
-            } else if let Ok(loaded) = text_file::load(&path) {
+            } else if let Ok(loaded) = text_file::load(&path, buffer.document.decoding(self.settings.fallback_encoding)) {
                 buffer.document.reload(loaded);
             }
         }
@@ -96,9 +100,10 @@ impl HermuxApp {
             return;
         };
         let revision = folder.repository.originals_revision();
+        let fallback = self.settings.fallback_encoding;
         for buffer in self.buffers.iter_mut() {
             let original = match buffer.document.path() {
-                Some(path) => folder.repository.original_text(path),
+                Some(path) => folder.repository.original_text(path, buffer.document.encoding_on_disk(), fallback),
                 None => None,
             };
             match original {
@@ -113,20 +118,23 @@ impl HermuxApp {
         let Some(folder) = &mut self.folder else {
             return;
         };
+        let fallback = self.settings.fallback_encoding;
         for tab in self.groups.iter_mut().filter_map(|group| group.active_tab_mut()) {
             let TabContent::Diff(diff) = &mut tab.content else {
                 continue;
-            };
-            let original = match folder.repository.original_text(diff.path()) {
-                Some(OriginalText::Loading) => continue,
-                Some(OriginalText::Loaded(text)) => text.as_str(),
-                _ => "",
             };
             let open_document = self
                 .buffers
                 .find(diff.path())
                 .and_then(|id| self.buffers.get(id))
                 .map(|buffer| &buffer.document);
+            // Files that are not open are read again below, where their encoding is detected as well.
+            let encoding = open_document.map_or(TextEncoding::Utf8, Document::encoding_on_disk);
+            let original = match folder.repository.original_text(diff.path(), encoding, fallback) {
+                Some(OriginalText::Loading) => continue,
+                Some(OriginalText::Loaded(text)) => text.as_str(),
+                _ => "",
+            };
             // Reading from disk every frame would be wasteful, so the time stamp decides.
             let version = match open_document {
                 Some(document) => Version::Edited(document.revision()),
@@ -137,7 +145,9 @@ impl HermuxApp {
             }
             let current = match open_document {
                 Some(document) => document.text(),
-                None => text_file::load(diff.path()).map(|loaded| loaded.text).unwrap_or_default(),
+                None => text_file::load(diff.path(), Decoding::Detected { fallback })
+                    .map(|loaded| loaded.text)
+                    .unwrap_or_default(),
             };
             diff.update(original, &current, version, &self.theme.code);
         }
@@ -158,7 +168,8 @@ impl HermuxApp {
             .iter()
             .filter(|buffer| {
                 let document = &buffer.document;
-                let can_save = document.path().is_some() && !buffer.has_disk_conflict;
+                // Without the user, nothing may get lost.
+                let can_save = document.path().is_some() && !buffer.has_disk_conflict && !document.is_lossy();
                 // A failed save is only tried again once there is something new to save.
                 can_save && document.is_dirty() && buffer.unsavable_revision != Some(document.revision())
             })
@@ -166,7 +177,7 @@ impl HermuxApp {
             .collect();
         for (id, idle) in waiting {
             if idle >= AUTO_SAVE_DELAY {
-                self.save_buffer(id);
+                self.save_buffer_for(id, SaveTrigger::AutoSave);
             } else {
                 self.context.request_repaint_after(AUTO_SAVE_DELAY - idle);
             }
@@ -185,6 +196,7 @@ impl HermuxApp {
                 open_files.push(OpenFile {
                     path: path.to_path_buf(),
                     line: buffer.document.line_of(buffer.document.primary().head),
+                    encoding: buffer.document.chosen_encoding(),
                 });
             }
         }
@@ -227,7 +239,12 @@ impl HermuxApp {
 
     pub(super) fn apply_settings(&mut self, settings: crate::settings::Settings) {
         let theme_changed = settings.theme != self.settings.theme;
+        let fallback_changed = settings.fallback_encoding != self.settings.fallback_encoding;
         self.settings = settings;
+        if fallback_changed {
+            // They read files on their own.
+            self.start_language_servers();
+        }
         if theme_changed {
             self.theme = crate::theme::ColorTheme::load(self.settings.theme);
             crate::ui::style::apply(&self.context, &self.theme);

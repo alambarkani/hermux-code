@@ -25,6 +25,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - [Extensions](docs/extensions.md) that connect language servers, used for errors and warnings in the code (`F8`, `Ctrl+Shift+M`), suggestions while typing (`Ctrl+Space`), parameter hints, explanations under the pointer, going to definitions (`F12` or `Ctrl` and a click), colors by meaning and renaming symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
 - [Keyboard shortcuts](#keyboard-shortcuts) that you can change (`Ctrl+K Ctrl+S`)
+- Files in UTF-8, UTF-16 and [older encodings](#encodings), which keep their encoding when they are saved
 - Unsaved edits, also in files without a name, come back after a crash
 - Asks before language servers and Git may run programs of a [folder you have not trusted](#folder-trust)
 
@@ -47,6 +48,16 @@ Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_
 ```
 
 A list replaces all built-in shortcuts of its command, and an empty one removes them. Point at a command on the page to see its name in the file. A shortcut is one key press or two in a row, and starts with `Ctrl`, `Alt` or a function key. If two commands have the same shortcut, yours goes before a built-in one. The keys for Cut, Copy and Paste are fixed.
+
+## Encodings
+
+HermuxCode recognizes UTF-8 and UTF-16. Older encodings cannot be told apart for sure, so all other files are read in the **Fallback Encoding** from the settings (`fallbackEncoding` in `settings.json`, for example `"Windows-1251"`). It starts out as Windows-1252, also if the name in the file is unknown.
+
+Click the encoding in the status bar to read the file again in another one, or to convert it. An encoding that you pick for reading stays with the file until you close its editor, also across restarts.
+
+Text never gets lost silently: files with bytes that do not fit their encoding only open if you pick one, and saving them asks first. Characters that an encoding cannot store are not replaced. The file stays as it is, and you can save it as UTF-8 instead.
+
+Search in files finds letters beyond plain ASCII only in UTF-8, and in UTF-16 with a byte order mark.
 
 ## Folder trust
 

@@ -8,7 +8,7 @@ use super::fonts;
 use crate::editor::buffer::Buffer;
 use crate::editor::document::Document;
 use crate::editor::editing::Indentation;
-use crate::editor::text_file::{FileFormat, LoadedText};
+use crate::editor::text_file::LoadedText;
 use crate::git::line_diff::{DiffRow, side_by_side};
 use crate::settings::Settings;
 use crate::theme::{CodeTheme, ColorTheme};
@@ -201,8 +201,7 @@ enum Side {
 fn text_buffer(path: &Path, text: String, theme: &Arc<CodeTheme>, indentation: Indentation) -> Buffer {
     let loaded = LoadedText {
         text,
-        format: FileFormat::default(),
-        modified: None,
+        ..LoadedText::default()
     };
     let document = Document::from_loaded(path.to_path_buf(), loaded);
     Buffer::new(0, document, Arc::clone(theme), indentation)

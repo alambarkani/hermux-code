@@ -4,13 +4,15 @@ use std::sync::Arc;
 use super::HermuxApp;
 use super::action::{Action, Location};
 use super::editor_groups::TabContent;
+use super::encoding_handler::SaveTrigger;
 use super::open_folder::OpenFolder;
 use crate::editor::buffer::BufferId;
 use crate::editor::document::{Document, Edit, EditKind};
 use crate::editor::selection::Selection;
+use crate::editor::text_decoding::Decoding;
 use crate::editor::text_file;
 use crate::ui::dialog::{Dialog, DialogChoice};
-use crate::workspace::file_operations;
+use crate::workspace::{file_operations, is_same_path, relative_label};
 
 impl HermuxApp {
     pub(super) fn open_folder(&mut self, path: &Path) {
@@ -34,11 +36,10 @@ impl HermuxApp {
 
     pub(super) fn open_file(&mut self, path: &Path, location: Option<&Location>, is_preview: bool) {
         let path = self.resolve(path);
-        let id = match self.buffers.open(&path, &self.theme.code, &self.settings) {
+        let id = match self.buffers.open(&path, None, &self.theme.code, &self.settings) {
             Ok(id) => id,
             Err(error) => {
-                let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
-                self.notifications.error(format!("Could not open {name}: {error}."));
+                self.report_failed_opening(&path, &error);
                 return;
             }
         };
@@ -145,6 +146,10 @@ impl HermuxApp {
     /// Saves a buffer, asking for a name or about conflicts where needed.
     /// Returns whether the file was written.
     pub(super) fn save_buffer(&mut self, id: BufferId) -> bool {
+        self.save_buffer_for(id, SaveTrigger::User)
+    }
+
+    pub(super) fn save_buffer_for(&mut self, id: BufferId, trigger: SaveTrigger) -> bool {
         let Some(buffer) = self.buffers.get_mut(id) else {
             return false;
         };
@@ -167,7 +172,7 @@ impl HermuxApp {
             });
             return false;
         }
-        self.write_buffer(id)
+        self.write_buffer(id, trigger)
     }
 
     pub(super) fn save_buffer_as(&mut self, id: BufferId) -> bool {
@@ -197,13 +202,19 @@ impl HermuxApp {
         }
         let theme = Arc::clone(&self.theme.code);
         if let Some(buffer) = self.buffers.get_mut(id) {
-            buffer.document.set_path(path);
+            let document = &mut buffer.document;
+            if !document.path().is_some_and(|earlier| is_same_path(earlier, &path)) {
+                document.accept_losses();
+            }
+            document.mark_unsaved();
+            document.modified_on_disk = text_file::modified_time(&path);
+            document.set_path(path);
             buffer.redetect_syntax(theme);
         }
-        self.write_buffer(id)
+        self.write_buffer(id, SaveTrigger::User)
     }
 
-    pub(super) fn write_buffer(&mut self, id: BufferId) -> bool {
+    pub(super) fn write_buffer(&mut self, id: BufferId, trigger: SaveTrigger) -> bool {
         let trims = self.settings.trim_trailing_whitespace;
         let Some(buffer) = self.buffers.get_mut(id) else {
             return false;
@@ -215,15 +226,28 @@ impl HermuxApp {
         let Some(path) = document.path().map(PathBuf::from) else {
             return false;
         };
-        match text_file::save(&path, &document.text(), document.format) {
+        // Writing an untouched file could still change it, for example if its line endings are mixed.
+        let on_disk = text_file::modified_time(&path);
+        let is_untouched = !document.is_dirty() && on_disk.is_some() && on_disk == document.modified_on_disk;
+        if document.is_lossy() && !is_untouched {
+            if trigger == SaveTrigger::User {
+                self.ask_to_save_despite_losses(id);
+            }
+            return false;
+        }
+        let saved = if is_untouched {
+            Ok(on_disk)
+        } else {
+            text_file::save(&path, &document.text(), document.format)
+        };
+        match saved {
             Ok(modified) => {
                 document.mark_saved(modified);
                 buffer.has_disk_conflict = false;
+                buffer.is_unencodable_reported = false;
             }
             Err(error) => {
-                buffer.unsavable_revision = Some(document.revision());
-                self.notifications
-                    .error(format!("Could not save {}: {error}", document.title()));
+                self.report_failed_save(id, &error, trigger);
                 return false;
             }
         }
@@ -251,20 +275,9 @@ impl HermuxApp {
     }
 
     pub(super) fn reload_buffer(&mut self, id: BufferId) {
-        let Some(buffer) = self.buffers.get_mut(id) else {
-            return;
-        };
-        let Some(path) = buffer.document.path().map(PathBuf::from) else {
-            return;
-        };
-        match text_file::load(&path) {
-            Ok(loaded) => {
-                buffer.document.reload(loaded);
-                buffer.has_disk_conflict = false;
-            }
-            Err(error) => self
-                .notifications
-                .error(format!("Could not reload {}: {error}.", buffer.document.title())),
+        let fallback = self.settings.fallback_encoding;
+        if let Some(decoding) = self.buffers.get(id).map(|buffer| buffer.document.decoding(fallback)) {
+            self.read_again(id, decoding);
         }
     }
 
@@ -394,7 +407,9 @@ impl HermuxApp {
             .map(|file| file.path.clone())
             .collect();
         let (query, replacement) = (self.search.query.clone(), self.search.replacement.clone());
+        let decoding = Decoding::Detected { fallback: self.settings.fallback_encoding };
         let (mut replaced, mut changed_files) = (0, 0);
+        let mut unchanged = Vec::new();
         for path in paths {
             if let Some(buffer) = self.buffers.find(&path).and_then(|id| self.buffers.get_mut(id)) {
                 let document = &mut buffer.document;
@@ -407,8 +422,13 @@ impl HermuxApp {
                 }
                 continue;
             }
-            let Ok(loaded) = text_file::load(&path) else {
-                continue;
+            let label = relative_label(self.root(), &path);
+            let loaded = match text_file::load(&path, decoding) {
+                Ok(loaded) => loaded,
+                Err(error) => {
+                    unchanged.push(format!("{label}: {error}."));
+                    continue;
+                }
             };
             if let Some((text, count)) = query.replace_all_in(&loaded.text, &replacement) {
                 match text_file::save(&path, &text, loaded.format) {
@@ -416,18 +436,30 @@ impl HermuxApp {
                         replaced += count;
                         changed_files += 1;
                     }
-                    Err(error) => self
-                        .notifications
-                        .error(format!("Could not save {}: {error}", path.display())),
+                    Err(error) => unchanged.push(format!("{label}: {error}.")),
                 }
             }
         }
+        self.report_unchanged_files(&unchanged);
         self.notifications
             .info(format!("Replaced {replaced} matches in {changed_files} files."));
         self.search.restart();
         if let Some(folder) = &self.folder {
             folder.repository.refresh();
         }
+    }
+
+    fn report_unchanged_files(&mut self, reasons: &[String]) {
+        const MAX_SHOWN: usize = 5;
+        if reasons.is_empty() {
+            return;
+        }
+        let mut lines = vec![format!("Files in which nothing was replaced: {}.", reasons.len())];
+        lines.extend(reasons.iter().take(MAX_SHOWN).cloned());
+        if reasons.len() > MAX_SHOWN {
+            lines.push("…".to_owned());
+        }
+        self.notifications.error(lines.join("\n"));
     }
 
     /// Opens the active file next to its committed version.

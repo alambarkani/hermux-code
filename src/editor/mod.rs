@@ -14,4 +14,6 @@ pub mod selection;
 pub mod snippet;
 #[cfg(test)]
 pub mod test_support;
+pub mod text_decoding;
+pub mod text_encoding;
 pub mod text_file;

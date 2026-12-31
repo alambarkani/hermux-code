@@ -10,6 +10,7 @@ use super::abilities::Abilities;
 use super::documents::SyncedDocuments;
 use super::messages::write_message;
 use super::questions::{AskedQuestion, Question};
+use crate::editor::text_encoding::TextEncoding;
 use crate::process::launcher::RunningProcess;
 
 /// A running server and what it still owes an answer to.
@@ -35,7 +36,11 @@ pub enum PendingAnswer {
 }
 
 impl Connection {
-    pub fn new(input: Box<dyn Write + Send>, process: Option<RunningProcess>) -> Self {
+    pub fn new(
+        input: Box<dyn Write + Send>,
+        process: Option<RunningProcess>,
+        fallback_encoding: TextEncoding,
+    ) -> Self {
         Self {
             input: Some(input),
             process,
@@ -45,7 +50,7 @@ impl Connection {
             is_ready: false,
             abilities: Abilities::default(),
             is_loading_project: false,
-            documents: SyncedDocuments::default(),
+            documents: SyncedDocuments::new(fallback_encoding),
         }
     }
 

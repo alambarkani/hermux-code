@@ -6,6 +6,8 @@ use std::time::SystemTime;
 use ropey::Rope;
 
 use super::selection::{Selection, normalize};
+use super::text_decoding::Decoding;
+use super::text_encoding::TextEncoding;
 use super::text_file::{FileFormat, LineEnding, LoadedText};
 
 /// Replaces a character range with new text.
@@ -67,6 +69,10 @@ pub struct Document {
     untitled_number: usize,
     pub format: FileFormat,
     pub modified_on_disk: Option<SystemTime>,
+    /// Differs from the one in `format` until a new encoding is saved.
+    encoding_on_disk: TextEncoding,
+    chosen_encoding: Option<TextEncoding>,
+    is_lossy: bool,
     selections: Vec<Selection>,
     undo_stack: Vec<Transaction>,
     redo_stack: Vec<Transaction>,
@@ -80,26 +86,23 @@ pub struct Document {
 
 impl Document {
     pub fn untitled(number: usize) -> Self {
-        Self::build(String::new(), None, number, FileFormat::default(), None)
+        Self::build(None, number, LoadedText::default())
     }
 
     pub fn from_loaded(path: PathBuf, loaded: LoadedText) -> Self {
-        Self::build(loaded.text, Some(path), 0, loaded.format, loaded.modified)
+        Self::build(Some(path), 0, loaded)
     }
 
-    fn build(
-        text: String,
-        path: Option<PathBuf>,
-        untitled_number: usize,
-        format: FileFormat,
-        modified_on_disk: Option<SystemTime>,
-    ) -> Self {
+    fn build(path: Option<PathBuf>, untitled_number: usize, loaded: LoadedText) -> Self {
         Self {
-            rope: Rope::from_str(&text),
+            rope: Rope::from_str(&loaded.text),
             path,
             untitled_number,
-            format,
-            modified_on_disk,
+            format: loaded.format,
+            modified_on_disk: loaded.modified,
+            encoding_on_disk: loaded.format.encoding,
+            chosen_encoding: loaded.chosen_encoding,
+            is_lossy: loaded.is_lossy,
             selections: vec![Selection::caret(0)],
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
@@ -143,6 +146,40 @@ impl Document {
         }
     }
 
+    /// Changes how the characters are stored when the file is saved, which counts as an unsaved change.
+    pub fn set_encoding(&mut self, encoding: TextEncoding, has_bom: bool) {
+        if (self.format.encoding, self.format.has_bom) != (encoding, has_bom) {
+            self.format.encoding = encoding;
+            self.format.has_bom = has_bom;
+            self.mark_unsaved();
+        }
+    }
+
+    pub fn encoding_on_disk(&self) -> TextEncoding {
+        self.encoding_on_disk
+    }
+
+    /// The encoding that the user has picked for reading the file, if any.
+    pub fn chosen_encoding(&self) -> Option<TextEncoding> {
+        self.chosen_encoding
+    }
+
+    /// How to read the file again.
+    pub fn decoding(&self, fallback: TextEncoding) -> Decoding {
+        self.chosen_encoding.map_or(Decoding::Detected { fallback }, Decoding::Chosen)
+    }
+
+    /// The text does not show everything that is in the file, so saving it would lose something.
+    pub fn is_lossy(&self) -> bool {
+        self.is_lossy
+    }
+
+    /// For when the user has agreed, or the file with the original bytes stays.
+    pub fn accept_losses(&mut self) {
+        self.is_lossy = false;
+        self.mark_unsaved();
+    }
+
     /// Makes the document count as changed, whatever is undone.
     pub fn mark_unsaved(&mut self) {
         self.saved_group = None;
@@ -160,6 +197,11 @@ impl Document {
     pub fn mark_saved(&mut self, modified: Option<SystemTime>) {
         self.saved_group = Some(self.current_group());
         self.modified_on_disk = modified;
+        if self.encoding_on_disk != self.format.encoding {
+            self.encoding_on_disk = self.format.encoding;
+            // A code page that the user has picked could not be detected.
+            self.chosen_encoding = Some(self.format.encoding).filter(|encoding| encoding.is_code_page());
+        }
         self.break_undo_group();
     }
 
@@ -167,15 +209,22 @@ impl Document {
         self.undo_stack.last().map_or(0, |last| last.group)
     }
 
-    /// Replaces the text with what is on disk, keeping the change undoable.
+    /// Replaces the text with what is on disk. The change can be undone, except when the earlier
+    /// text was read in another way, because it could then be saved with wrong characters.
     pub fn reload(&mut self, loaded: LoadedText) {
         if self.text() != loaded.text {
             let caret = self.primary().head.min(loaded.text.chars().count());
             let edit = Edit::new(0..self.rope.len_chars(), loaded.text);
             self.apply(vec![edit], EditKind::Other, Some(vec![Selection::caret(caret)]));
         }
+        if self.is_lossy || loaded.is_lossy || self.encoding_on_disk != loaded.format.encoding {
+            self.undo_stack.clear();
+            self.redo_stack.clear();
+        }
         self.format = loaded.format;
         self.mark_saved(loaded.modified);
+        self.chosen_encoding = loaded.chosen_encoding;
+        self.is_lossy = loaded.is_lossy;
     }
 
     pub fn selections(&self) -> &[Selection] {

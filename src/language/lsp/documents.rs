@@ -5,6 +5,8 @@ use ropey::Rope;
 use serde_json::{Value, json};
 use url::Url;
 
+use crate::editor::text_decoding::Decoding;
+use crate::editor::text_encoding::TextEncoding;
 use crate::editor::text_file;
 use crate::language::OpenDocument;
 use crate::workspace::is_same_path;
@@ -27,6 +29,8 @@ pub fn path_of(uri: &Url) -> Option<PathBuf> {
 #[derive(Default)]
 pub struct SyncedDocuments {
     synced: Vec<SyncedDocument>,
+    /// For files that are not open.
+    fallback_encoding: TextEncoding,
 }
 
 struct SyncedDocument {
@@ -42,6 +46,10 @@ pub struct Notification {
 }
 
 impl SyncedDocuments {
+    pub fn new(fallback_encoding: TextEncoding) -> Self {
+        Self { synced: Vec::new(), fallback_encoding }
+    }
+
     /// Takes over the open documents and returns what the server has to be told about them.
     pub fn update(&mut self, current: &[OpenDocument], languages: &HashMap<String, String>) -> Vec<Notification> {
         let mut notifications = Vec::new();
@@ -95,7 +103,8 @@ impl SyncedDocuments {
         if let Some(text) = self.text(path) {
             return Ok(text.clone());
         }
-        let loaded = text_file::load(path).map_err(|error| format!("{}: {error}.", path.display()))?;
+        let decoding = Decoding::Detected { fallback: self.fallback_encoding };
+        let loaded = text_file::load(path, decoding).map_err(|error| format!("{}: {error}.", path.display()))?;
         Ok(Rope::from_str(&loaded.text))
     }
 

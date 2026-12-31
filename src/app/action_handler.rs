@@ -5,6 +5,7 @@ use eframe::egui::ViewportCommand;
 use super::HermuxApp;
 use super::action::{Action, AfterQuitting};
 use super::shortcut_recording::ShortcutRecording;
+use super::encoding_handler::SaveTrigger;
 use crate::editor::editing::Indentation;
 use crate::editor::highlighter::find_syntax;
 use crate::editor::text_file::{LineEnding, modified_time};
@@ -47,7 +48,7 @@ impl HermuxApp {
             }
             Action::ReloadBuffer(id) => self.reload_buffer(id),
             Action::OverwriteFile(id) => {
-                self.write_buffer(id);
+                self.write_buffer(id, SaveTrigger::User);
             }
             Action::CreateFile { parent, name } => self.create_item(&parent, &name, false),
             Action::CreateFolder { parent, name } => self.create_item(&parent, &name, true),
@@ -99,6 +100,12 @@ impl HermuxApp {
                     buffer.document.set_line_ending(ending);
                 }
             }
+            Action::ChooseEncodingForReading(path) => self.choose_encoding_for_reading(&path),
+            Action::ChooseEncodingForSaving(id) => self.choose_encoding_for_saving(id),
+            Action::OpenWithEncoding { path, encoding } => self.open_with_encoding(&path, encoding),
+            Action::ReopenWithEncoding { id, encoding } => self.reopen_with_encoding(id, encoding),
+            Action::SaveWithEncoding { id, encoding, has_bom } => self.save_with_encoding(id, encoding, has_bom),
+            Action::SaveDespiteLosses(id) => self.save_despite_losses(id),
             Action::SetIndentation { uses_spaces, width } => {
                 if let Some(buffer) = self.active_buffer_id().and_then(|id| self.buffers.get_mut(id)) {
                     buffer.indentation = Indentation { uses_spaces, width };

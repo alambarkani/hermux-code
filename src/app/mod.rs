@@ -5,6 +5,7 @@ pub mod command;
 mod code_assist;
 mod command_handler;
 mod editor_groups;
+mod encoding_handler;
 mod extension_handler;
 mod file_handler;
 mod folder_trust;
@@ -224,6 +225,10 @@ impl HermuxApp {
         self.is_sidebar_visible = !session.is_sidebar_hidden;
         for file in session.open_files.iter().filter(|file| file.path.is_file()) {
             let location = action::Location { line: file.line, columns: 0..0 };
+            if file.encoding.is_some() {
+                // If this fails, opening it below says why.
+                let _ = self.buffers.open(&file.path, file.encoding, &self.theme.code, &self.settings);
+            }
             self.open_file(&file.path, Some(&location), false);
         }
         if let Some(active) = session.active_file.filter(|path| self.buffers.find(path).is_some()) {

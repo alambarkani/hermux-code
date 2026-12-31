@@ -1878,6 +1878,7 @@ dependencies = [
  "eframe",
  "egui_commonmark",
  "egui_kittest",
+ "encoding_rs",
  "flate2",
  "globset",
  "grep-regex",

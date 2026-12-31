@@ -85,6 +85,8 @@ HermuxCode asks a server for what it announces to support:
 
 Mere hints are left out. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
 
+Open files reach the server as text, whatever their encoding is on disk. Changes by a server to files that are not open, such as renaming, are refused unless these files are UTF-8, because servers read them as UTF-8.
+
 ### Colors of code
 
 The language server decides what each word is, and the theme of the editor decides which color that gets. Without a server, HermuxCode only goes by the look of the code: it cannot tell a method from a function, or a mistake from a name.

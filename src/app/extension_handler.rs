@@ -12,7 +12,7 @@ use crate::extensions::background_program::BackgroundPrograms;
 use crate::extensions::{has_extension, load_extensions};
 use crate::extensions::marketplace::MarketplaceEvent;
 use crate::language::LanguageServers;
-use crate::language::lsp::LspServer;
+use crate::language::lsp::{LspServer, Workspace};
 use crate::ui::dialog::{Dialog, DialogChoice};
 use crate::ui::extension_page::ExtensionSection;
 
@@ -194,10 +194,13 @@ impl HermuxApp {
     /// Replaces all servers, because each of them works on one folder. Their programs only run
     /// once a file of their language is open.
     pub(super) fn start_language_servers(&mut self) {
-        let root = self.root().map(Path::to_path_buf);
+        let workspace = || Workspace {
+            root: self.root().map(Path::to_path_buf),
+            fallback_encoding: self.settings.fallback_encoding,
+        };
         let mut servers = LanguageServers::default();
         for config in self.extensions.extensions.iter().flat_map(|extension| extension.configured_servers(&self.extension_settings)) {
-            servers.register(Arc::new(LspServer::new(config, root.clone())));
+            servers.register(Arc::new(LspServer::new(config, workspace())));
         }
         let (send_tokens, send_problems, reports) = LanguageReports::new(&self.context);
         servers.send_tokens_to(&send_tokens);

@@ -32,6 +32,8 @@ pub struct Buffer {
     pub has_disk_conflict: bool,
     /// The text that could not be written the last time it was tried.
     pub unsavable_revision: Option<u64>,
+    /// The user knows that auto save cannot store the text in the encoding of the file.
+    pub is_unencodable_reported: bool,
     /// What a language server says about the text, which counts more than its syntax.
     token_overlay: Option<LineOverlay<Token>>,
     token_revision: u64,
@@ -52,6 +54,7 @@ impl Buffer {
             indentation,
             has_disk_conflict: false,
             unsavable_revision: None,
+            is_unencodable_reported: false,
             token_overlay: None,
             token_revision: 0,
             problem_overlay: None,

@@ -5,6 +5,7 @@ use ropey::Rope;
 use serde::{Deserialize, Serialize};
 
 use crate::editor::document::Document;
+use crate::editor::text_encoding::TextEncoding;
 use crate::editor::text_file::FileFormat;
 
 /// The unsaved state of one document.
@@ -14,6 +15,9 @@ pub struct Backup {
     /// Nothing for documents that were never saved.
     pub path: Option<PathBuf>,
     pub format: FileFormat,
+    /// The encoding that the user has picked for reading the file, if any.
+    #[serde(default)]
+    pub chosen_encoding: Option<TextEncoding>,
     /// When the file was last changed as far as the editor knew, to notice changes of other programs.
     pub modified_on_disk: Option<SystemTime>,
     pub cursor: usize,
@@ -26,6 +30,7 @@ impl Backup {
         Self {
             path: document.path().map(PathBuf::from),
             format: document.format,
+            chosen_encoding: document.chosen_encoding(),
             modified_on_disk: document.modified_on_disk,
             cursor: document.primary().head,
             text: document.rope().clone(),

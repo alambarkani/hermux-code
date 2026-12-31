@@ -33,6 +33,7 @@ use super::suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, S
 use super::text::CodePosition;
 use super::tokens::{TokenKind, TokenReceiver};
 use super::{LanguageServer, OpenDocument};
+use crate::editor::text_encoding::TextEncoding;
 use crate::process::launcher::{Launch, launch_program};
 use questions::Question;
 use worker::{Event, Worker};
@@ -52,6 +53,13 @@ pub struct ServerConfig {
     pub extension_folder: PathBuf,
 }
 
+/// What a language server works on.
+pub struct Workspace {
+    pub root: Option<PathBuf>,
+    /// For files that are neither UTF-8 nor UTF-16.
+    pub fallback_encoding: TextEncoding,
+}
+
 /// Controls a server from the interface. The program starts with the first document that it is
 /// responsible for, and ends when this is dropped.
 pub struct LspServer {
@@ -61,18 +69,18 @@ pub struct LspServer {
 }
 
 impl LspServer {
-    pub fn new(config: ServerConfig, root: Option<PathBuf>) -> Self {
+    pub fn new(config: ServerConfig, workspace: Workspace) -> Self {
         let program = config.clone();
-        Self::with_launcher(config, root, Box::new(move || {
+        Self::with_launcher(config, workspace, Box::new(move || {
             launch_program("language server", &program.command, &program.arguments, &program.extension_folder)
         }))
     }
 
-    fn with_launcher(config: ServerConfig, root: Option<PathBuf>, launch: Launch) -> Self {
+    fn with_launcher(config: ServerConfig, workspace: Workspace, launch: Launch) -> Self {
         let (sender, receiver) = unbounded();
         let typing_triggers = Arc::default();
         let languages = config.languages.clone();
-        let worker = Worker::new(config, root, launch, sender.clone(), Arc::clone(&typing_triggers));
+        let worker = Worker::new(config, workspace, launch, sender.clone(), Arc::clone(&typing_triggers));
         thread::spawn(move || worker.run(&receiver));
         Self { languages, typing_triggers, events: sender }
     }

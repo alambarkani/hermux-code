@@ -4,12 +4,13 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::atomic_file;
 use crate::docking::PanelPlacement;
 use crate::editor::editing::Indentation;
+use crate::editor::text_encoding::TextEncoding;
 use crate::extensions::settings::ExtensionSettings;
 use crate::theme::ThemeKind;
 use crate::workspace::trust::FolderTrust;
@@ -32,6 +33,9 @@ pub struct Settings {
     pub indent_guides: bool,
     pub auto_save: bool,
     pub trim_trailing_whitespace: bool,
+    /// For files that are neither UTF-8 nor UTF-16.
+    #[serde(deserialize_with = "code_page_or_default")]
+    pub fallback_encoding: TextEncoding,
     /// Program for new terminals. Empty means the system default.
     pub terminal_shell: String,
     pub restore_session: bool,
@@ -53,6 +57,7 @@ impl Default for Settings {
             indent_guides: true,
             auto_save: false,
             trim_trailing_whitespace: false,
+            fallback_encoding: TextEncoding::WESTERN,
             terminal_shell: String::new(),
             restore_session: true,
             check_for_updates: true,
@@ -93,6 +98,20 @@ pub struct Session {
 pub struct OpenFile {
     pub path: PathBuf,
     pub line: usize,
+    /// Only if the user has picked one.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "known_encoding")]
+    pub encoding: Option<TextEncoding>,
+}
+
+/// Ignores unknown names, which would otherwise make the whole file unreadable.
+fn known_encoding<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<TextEncoding>, D::Error> {
+    let name = serde_json::Value::deserialize(deserializer)?;
+    Ok(name.as_str().and_then(TextEncoding::from_name))
+}
+
+fn code_page_or_default<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TextEncoding, D::Error> {
+    let encoding = known_encoding(deserializer)?.filter(|encoding| encoding.is_code_page());
+    Ok(encoding.unwrap_or(TextEncoding::WESTERN))
 }
 
 impl Session {
@@ -269,11 +288,26 @@ mod tests {
         fs::write(store.settings_path(), r#"{"tabSize": 8, "editorFontSize": 900}"#).unwrap();
         let (partial, error) = store.load_settings();
         assert_eq!((partial.tab_size, partial.editor_font_size, error), (8, 60.0, None));
+        for (name, encoding) in [("\"windows-1251\"", "Windows-1251"), ("\"?\"", "Windows-1252"), ("7", "Windows-1252")] {
+            fs::write(store.settings_path(), format!(r#"{{"tabSize": 2, "fallbackEncoding": {name}}}"#)).unwrap();
+            let (settings, error) = store.load_settings();
+            assert_eq!((settings.tab_size, settings.fallback_encoding.name(), error), (2, encoding, None));
+        }
         fs::write(store.settings_path(), "{").unwrap();
         assert!(store.load_settings().1.is_some());
         store.save_settings(&Settings::default()).unwrap();
         assert_eq!(store.load_settings(), (Settings::default(), None));
         assert_eq!(fs::read_to_string(folder.path().join("config/settings.broken.json")).unwrap(), "{");
+    }
+
+    #[test]
+    fn sessions_of_earlier_versions_and_with_unknown_encodings_are_read() {
+        let files = r#"{"openFiles": [{"path": "a", "line": 1}, {"path": "b", "line": 2, "encoding": "?"},
+            {"path": "c", "line": 3, "encoding": "KOI8-R"}]}"#;
+        let session: Session = serde_json::from_str(files).unwrap();
+        let encodings: Vec<_> = session.open_files.iter().map(|file| file.encoding).collect();
+        assert_eq!(encodings, [None, None, TextEncoding::from_name("KOI8-R")]);
+        assert_eq!(serde_json::from_value::<Session>(serde_json::to_value(&session).unwrap()).unwrap(), session);
     }
 
     #[test]

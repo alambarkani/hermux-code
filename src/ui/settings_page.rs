@@ -4,6 +4,7 @@ use super::fonts;
 use super::widgets::{section_title, setting_row, show_page, switch};
 use crate::app::action::Action;
 use crate::app::command::Command;
+use crate::editor::text_encoding::TextEncoding;
 use crate::settings::Settings;
 use crate::theme::{ColorTheme, ThemeKind};
 
@@ -71,6 +72,17 @@ fn show_files(ui: &mut Ui, theme: &ColorTheme, settings: &mut Settings) {
     for (name, description, value) in switches {
         switch_row(ui, theme, name, description, value);
     }
+    setting_row(ui, theme, "Fallback Encoding", "For files that are neither UTF-8 nor UTF-16.", |ui| {
+        let label = |encoding: TextEncoding| format!("{} ({})", encoding.region(), encoding.name());
+        ComboBox::from_id_salt("fallback-encoding")
+            .selected_text(label(settings.fallback_encoding))
+            .width(240.0)
+            .show_ui(ui, |ui| {
+                for encoding in TextEncoding::code_pages() {
+                    ui.selectable_value(&mut settings.fallback_encoding, encoding, label(encoding));
+                }
+            });
+    });
 }
 
 fn show_terminal(ui: &mut Ui, theme: &ColorTheme, settings: &mut Settings) {
