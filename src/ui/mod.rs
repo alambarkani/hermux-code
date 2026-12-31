@@ -11,6 +11,7 @@ pub mod icons;
 pub mod notifications;
 pub mod panels;
 pub mod quick_input;
+mod severity;
 pub mod rename_box;
 pub mod settings_page;
 pub mod status_bar;

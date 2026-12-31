@@ -17,6 +17,7 @@ use crate::language::reply::Reply;
 use crate::language::suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions};
 use crate::language::text::{CodePosition, TextPosition};
 
+const MAX_ATTEMPTS: usize = 10;
 const TRIGGERED_BY_REQUEST: u8 = 1;
 const TRIGGERED_BY_CHARACTER: u8 = 2;
 
@@ -35,6 +36,7 @@ pub struct AskedQuestion {
     question: Question,
     /// The text at the time, which the positions of the answer refer to.
     text: Rope,
+    attempts: usize,
 }
 
 impl Question {
@@ -112,21 +114,34 @@ impl Question {
         }
     }
 
-    pub fn into_asked(self, documents: &SyncedDocuments) -> AskedQuestion {
-        let path = match &self {
+    pub fn into_asked(self, documents: &SyncedDocuments, attempts: usize) -> AskedQuestion {
+        let text = documents.text(self.path()).cloned().unwrap_or_default();
+        AskedQuestion { question: self, text, attempts }
+    }
+
+    fn path(&self) -> &Path {
+        match self {
             Self::Rename(request, _) => &request.path,
             Self::Suggest(request, _) => &request.at.path,
             Self::DescribeSuggestion(request, _) => &request.path,
             Self::Explain(place, _) | Self::FindDefinitions(place, _) | Self::ParameterHints(place, _) => {
                 &place.path
             }
-        };
-        let text = documents.text(path).cloned().unwrap_or_default();
-        AskedQuestion { question: self, text }
+        }
     }
 }
 
 impl AskedQuestion {
+    pub fn attempts(&self) -> usize {
+        self.attempts
+    }
+
+    /// The question once more, unless its position belongs to a text that has changed.
+    pub fn into_repeated(self, documents: &SyncedDocuments) -> Result<Question, Self> {
+        let is_current = documents.text(self.question.path()).is_some_and(|text| text.is_instance(&self.text));
+        if is_current && self.attempts < MAX_ATTEMPTS { Ok(self.question) } else { Err(self) }
+    }
+
     pub fn refuse(self, reason: &str) {
         self.question.refuse(reason);
     }

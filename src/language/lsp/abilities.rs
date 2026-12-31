@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
+use super::problems;
 use super::semantic_tokens::{self, TokenLegend};
 use super::suggestions;
 use crate::language::suggestions::TypingTriggers;
@@ -18,7 +19,8 @@ pub fn client_capabilities() -> Value {
             "semanticTokens": {"refreshSupport": true},
         },
         "textDocument": {
-            "synchronization": {},
+            "synchronization": {"didSave": true},
+            "publishDiagnostics": problems::client_capabilities(),
             "rename": {},
             "semanticTokens": semantic_tokens::client_capabilities(),
             "completion": suggestions::client_capabilities(),
@@ -46,6 +48,8 @@ pub struct Abilities {
     pub can_explain: bool,
     pub can_find_definitions: bool,
     pub can_hint_parameters: bool,
+    /// Whether the server wants to know when a file has been saved.
+    pub follows_saving: bool,
     pub typing_triggers: TypingTriggers,
     /// Only for servers that classify tokens.
     pub token_legend: Option<TokenLegend>,
@@ -64,6 +68,7 @@ impl Abilities {
             can_explain: has("hoverProvider"),
             can_find_definitions: has("definitionProvider"),
             can_hint_parameters: has("signatureHelpProvider"),
+            follows_saving: matches!(&capabilities["textDocumentSync"]["save"], Value::Bool(true) | Value::Object(_)),
             typing_triggers: TypingTriggers {
                 suggestions: trigger_characters(&capabilities["completionProvider"]),
                 parameters: trigger_characters(&capabilities["signatureHelpProvider"]),

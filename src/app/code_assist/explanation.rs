@@ -4,7 +4,8 @@ use std::time::{Duration, Instant};
 use eframe::egui::Rect;
 
 use super::{HermuxApp, Moment, ShownEditor, is_near};
-use crate::editor::buffer::BufferId;
+use crate::editor::buffer::{Buffer, BufferId};
+use crate::language::problems::Problem;
 use crate::language::reply::Pending;
 use crate::ui::code_assist::{Documentation, show_explanation};
 
@@ -19,6 +20,7 @@ pub(super) struct ExplanationSession {
     /// Where the word is. Words at the cursor are where the cursor is.
     word_rect: Option<Rect>,
     since: Instant,
+    problems: Vec<Problem>,
     state: ExplanationState,
     popup_rect: Option<Rect>,
 }
@@ -33,7 +35,7 @@ enum ExplanationState {
 #[cfg(test)]
 impl ExplanationSession {
     pub fn is_shown(&self) -> bool {
-        matches!(self.state, ExplanationState::Shown(_))
+        self.popup_rect.is_some()
     }
 }
 
@@ -44,12 +46,14 @@ impl HermuxApp {
         };
         if let Some(buffer) = self.buffers.get(id) {
             let word = buffer.document.word_at(buffer.document.primary().head).range();
+            let problems = problems_at(buffer, &word);
             self.code_assist.explanation = Some(ExplanationSession {
                 buffer: id,
                 moment: Moment::of(buffer),
                 word,
                 word_rect: None,
                 since: Instant::now(),
+                problems,
                 state: ExplanationState::Waiting,
                 popup_rect: None,
             });
@@ -63,10 +67,16 @@ impl HermuxApp {
         let Some(session) = &mut self.code_assist.explanation else {
             return;
         };
-        let (ExplanationState::Shown(text), Some(word)) = (&mut session.state, session.word_rect.or(editor.response.cursor)) else {
-            return;
+        let text = match &mut session.state {
+            ExplanationState::Shown(text) => Some(text),
+            ExplanationState::Waiting => return,
+            ExplanationState::Asked(_) | ExplanationState::Nothing if session.problems.is_empty() => return,
+            ExplanationState::Asked(_) | ExplanationState::Nothing => None,
         };
-        session.popup_rect = Some(show_explanation(&self.context, &self.theme, word, text));
+        if let Some(word) = session.word_rect.or(editor.response.cursor) {
+            let shown = show_explanation(&self.context, &self.theme, word, &session.problems, text);
+            session.popup_rect = Some(shown);
+        }
     }
 
     fn follow_pointer(&mut self, editor: &ShownEditor) {
@@ -97,6 +107,7 @@ impl HermuxApp {
                 word: hovered.range.clone(),
                 word_rect: Some(hovered.rect),
                 since: Instant::now(),
+                problems: problems_at(buffer, &hovered.range),
                 state: ExplanationState::Waiting,
                 popup_rect: None,
             });
@@ -142,7 +153,7 @@ impl HermuxApp {
         let Some(answer) = pending.poll() else {
             return;
         };
-        let was_asked_for = session.word_rect.is_none();
+        let was_asked_for = session.word_rect.is_none() && session.problems.is_empty();
         session.state = match answer {
             Ok(Some(text)) => ExplanationState::Shown(Documentation::new(&text, &self.theme)),
             answer => {
@@ -156,6 +167,20 @@ impl HermuxApp {
     }
 }
 
-fn buffer_cursor(buffer: &crate::editor::buffer::Buffer) -> usize {
+fn problems_at(buffer: &Buffer, word: &Range<usize>) -> Vec<Problem> {
+    let line = buffer.document.line_of(word.start);
+    let text = buffer.document.line_text(line);
+    let offset = |byte: usize| buffer.document.line_start(line) + text[..byte].chars().count();
+    let mut problems: Vec<Problem> = buffer
+        .problems_in_line(line)
+        .into_iter()
+        .filter(|(range, _)| offset(range.start) < word.end && word.start < offset(range.end))
+        .map(|(_, problem)| problem.clone())
+        .collect();
+    problems.sort_by_key(|problem| problem.severity);
+    problems
+}
+
+fn buffer_cursor(buffer: &Buffer) -> usize {
     buffer.document.primary().head
 }

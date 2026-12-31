@@ -3,17 +3,18 @@ mod background;
 mod buffer_store;
 pub mod command;
 mod code_assist;
-mod code_tokens;
 mod command_handler;
 mod editor_groups;
 mod extension_handler;
 mod file_handler;
 mod action_handler;
 mod activity;
+mod language_reports;
 mod language_sync;
 mod layout;
 mod navigation;
 mod open_folder;
+mod problems;
 mod shortcut;
 mod symbol_rename;
 mod update_handler;
@@ -29,11 +30,12 @@ use eframe::egui::{ColorImage, Context, IconData, TextureHandle, TextureOptions,
 use action::{Action, AfterQuitting};
 use buffer_store::BufferStore;
 use code_assist::{CodeAssist, ShownEditor};
-use code_tokens::TokenInbox;
 use editor_groups::EditorGroups;
+use language_reports::LanguageReports;
 use language_sync::DocumentSync;
 use navigation::NavigationHistory;
 use open_folder::OpenFolder;
+use problems::ProblemList;
 use shortcut::KeyPress;
 use symbol_rename::SymbolRename;
 
@@ -76,7 +78,8 @@ pub struct HermuxApp {
     language_servers: LanguageServers,
     background_programs: BackgroundPrograms,
     document_sync: DocumentSync,
-    token_inbox: Option<TokenInbox>,
+    language_reports: Option<LanguageReports>,
+    problems: ProblemList,
     groups: EditorGroups,
     history: NavigationHistory,
     closed_files: Vec<PathBuf>,
@@ -132,7 +135,8 @@ impl HermuxApp {
             language_servers: LanguageServers::default(),
             background_programs: BackgroundPrograms::default(),
             document_sync: DocumentSync::default(),
-            token_inbox: None,
+            language_reports: None,
+            problems: ProblemList::default(),
             groups: EditorGroups::default(),
             history: NavigationHistory::default(),
             closed_files: Vec::new(),

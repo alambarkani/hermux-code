@@ -111,6 +111,9 @@ commands! {
     GoToSymbol: Window, "Go: Go to Symbol in Editor…", [ctrl_shift(Key::O)];
     GoToDefinition: Editor, "Go: Go to Definition", [plain(Key::F12)];
     GoToLine: Window, "Go: Go to Line…", [ctrl(Key::G)];
+    GoToNextProblem: Window, "Go: Next Problem", [plain(Key::F8)];
+    GoToPreviousProblem: Window, "Go: Previous Problem", [shift(Key::F8)];
+    ShowProblems: Window, "Go: Go to Problem…", [ctrl_shift(Key::M)];
     GoToBracket: Editor, "Go: Go to Bracket", [ctrl_shift(Key::Backslash)];
     GoBack: Window, "Go: Back", [alt(Key::ArrowLeft)];
     GoForward: Window, "Go: Forward", [alt(Key::ArrowRight)];

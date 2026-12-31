@@ -14,6 +14,7 @@ use super::documents::uri_of;
 use super::messages::{read_message, write_message};
 use super::*;
 use crate::process::launcher::Launched;
+use crate::language::problems::FileProblems;
 use crate::language::rename::{PendingRename, RenameAnswer};
 use crate::language::reply::{Pending, Reply};
 use crate::language::suggestions::{DetailsRequest, SuggestionRequest};
@@ -330,4 +331,83 @@ fn a_starting_server_only_keeps_renames_waiting() {
     let at = CodePosition { path: fixture.folder.path().join("a.rs"), position: TextPosition { line: 0, column: 0 } };
     let refusal = question(|reply| fixture.server.explain(at, reply)).unwrap_err();
     assert!(refusal.contains("still starting"));
+}
+
+#[test]
+fn problems_are_passed_on_until_they_are_gone_or_the_server_is() {
+    let fixture = Fixture::new();
+    fs::write(fixture.folder.path().join("closed.rs"), "é old\r\n").unwrap();
+    let (sender, reports) = unbounded();
+    fixture.server.send_problems_to(Arc::new(move |problems: FileProblems| sender.send(problems).unwrap()));
+    fixture.server.update_documents(vec![fixture.open("a.rs", "😀 a")]);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({"textDocumentSync": {"save": {"includeText": false}}}));
+    peer.expect("textDocument/didOpen");
+    fixture.server.file_saved(&fixture.folder.path().join("a.rs"));
+    let saved = peer.expect("textDocument/didSave");
+    let uri = |name: &str| uri_of(&fixture.folder.path().join(name)).unwrap();
+    assert_eq!(saved["params"], json!({"textDocument": {"uri": uri("a.rs")}}));
+
+    let mut publish = |name: &str, columns: &[usize]| {
+        let diagnostics: Vec<Value> = columns
+            .iter()
+            .map(|column| {
+                let range = json!({"start": {"line": 0, "character": column}, "end": {"line": 0, "character": column + 1}});
+                json!({"range": range, "severity": 2, "message": "unused"})
+            })
+            .collect();
+        let parameters = json!({"uri": uri(name), "diagnostics": diagnostics});
+        peer.send(json!({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": parameters}));
+    };
+    publish("b.rs", &[]);
+    publish("a.rs", &[3]);
+    publish("closed.rs", &[2]);
+    publish("a.rs", &[]);
+    let next = || {
+        let report = reports.recv_timeout(TIMEOUT).unwrap();
+        let columns: Vec<usize> = report.problems.iter().map(|problem| problem.start.column).collect();
+        (report.path.file_name().unwrap().to_string_lossy().into_owned(), columns)
+    };
+    assert_eq!(next(), ("a.rs".to_owned(), vec![2]));
+    assert_eq!(next(), ("closed.rs".to_owned(), vec![2]));
+    assert_eq!(next(), ("a.rs".to_owned(), vec![]));
+    drop(peer);
+    assert_eq!(next(), ("closed.rs".to_owned(), vec![]));
+}
+
+#[test]
+fn interrupted_questions_are_repeated_while_the_text_stays() {
+    let fixture = Fixture::new();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "a")]);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({"hoverProvider": true}));
+    peer.expect("textDocument/didOpen");
+    let at = CodePosition { path: fixture.folder.path().join("a.rs"), position: TextPosition { line: 0, column: 0 } };
+    let ask = || {
+        let (sender, woken) = unbounded();
+        let (reply, pending) = Pending::new(move || sender.send(()).unwrap());
+        fixture.server.explain(at.clone(), reply);
+        move || {
+            woken.recv_timeout(TIMEOUT).expect("the question is answered");
+            pending.poll().unwrap()
+        }
+    };
+    let interrupt = |peer: &mut Peer, request: &Value| {
+        let error = json!({"code": -32801, "message": "content modified"});
+        peer.send(json!({"jsonrpc": "2.0", "id": request["id"], "error": error}));
+    };
+    let answer = ask();
+    let first = peer.expect("textDocument/hover");
+    interrupt(&mut peer, &first);
+    let second = peer.expect("textDocument/hover");
+    assert_eq!(first["params"], second["params"]);
+    peer.answer(&second, json!({"contents": "a"}));
+    assert_eq!(answer(), Ok(Some("a".to_owned())));
+
+    let answer = ask();
+    let request = peer.expect("textDocument/hover");
+    fixture.server.update_documents(vec![fixture.open("a.rs", "b a")]);
+    peer.expect("textDocument/didChange");
+    interrupt(&mut peer, &request);
+    assert!(answer().is_err());
 }

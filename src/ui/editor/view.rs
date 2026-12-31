@@ -16,6 +16,7 @@ use crate::git::line_diff::LineMarkerKind;
 use crate::settings::Settings;
 use crate::theme::ColorTheme;
 use crate::ui::fonts;
+use crate::ui::severity::severity_color;
 
 const SCROLL_BAR_WIDTH: f32 = 14.0;
 const BLINK_SECONDS: f64 = 0.53;
@@ -349,6 +350,11 @@ fn paint_text(
         }
     }
     text.text();
+    for line in lines {
+        for (range, problem) in buffer.problems_in_line(line.line) {
+            text.wave(line, &range, severity_color(problem.severity, theme));
+        }
+    }
 
     let cursor_rect = text.cursor_rect(primary.head);
     if has_focus {
@@ -466,5 +472,9 @@ fn overview_marks(buffer: &Buffer, state: &EditorViewState, theme: &ColorTheme) 
             color: theme.color("editorOverviewRuler.findMatchForeground"),
         }
     });
-    changes.chain(matches).take(MAX_MARKS).collect()
+    let problems = buffer.problem_lines().map(|(line, severity)| ScrollBarMark {
+        range: line as f32 / line_count..(line as f32 + 1.0) / line_count,
+        color: severity_color(severity, theme),
+    });
+    changes.chain(matches).chain(problems).take(MAX_MARKS).collect()
 }

@@ -31,6 +31,8 @@ codicons! {
     DISCARD = '\u{eae2}',
     ELLIPSIS = '\u{ea7c}',
     ERROR = '\u{ea87}',
+    INFO = '\u{ea74}',
+    WARNING = '\u{ea6c}',
     EXTENSIONS = '\u{eae6}',
     FILES = '\u{eaf0}',
     FOLDER_OPENED = '\u{eaf7}',

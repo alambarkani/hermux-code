@@ -1,11 +1,13 @@
 use eframe::egui::{Align, Color32, CornerRadius, Layout, Response, Sense, Ui, UiBuilder, WidgetInfo, Role, pos2, vec2};
 
+use super::severity::severity_icon;
 use super::widgets::paint_icon;
 use super::{fonts, icons};
 use crate::app::action::Action;
 use crate::app::command::Command;
 use crate::editor::buffer::Buffer;
 use crate::git::GitRepository;
+use crate::language::problems::Severity;
 use crate::theme::ColorTheme;
 use crate::updater::UpdateState;
 
@@ -14,6 +16,9 @@ pub struct StatusBar<'a> {
     pub repository: Option<&'a GitRepository>,
     pub buffer: Option<&'a Buffer>,
     pub update: &'a UpdateState,
+    /// In the whole project.
+    pub error_count: usize,
+    pub warning_count: usize,
     /// First half of a two-part shortcut that was pressed.
     pub pending_shortcut: Option<String>,
 }
@@ -24,6 +29,7 @@ impl StatusBar<'_> {
         let mut left = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
         left.spacing_mut().item_spacing.x = 2.0;
         self.show_repository(&mut left, actions);
+        self.show_problems(&mut left, actions);
         if let Some(pending) = &self.pending_shortcut {
             let text = format!("({pending}) was pressed. Waiting for the second key…");
             item(&mut left, self.theme, None, &text, "");
@@ -61,6 +67,17 @@ impl StatusBar<'_> {
             };
             if item(ui, self.theme, Some(icons::SYNC), &counts, hint).clicked() {
                 actions.push(Action::Run(command));
+            }
+        }
+    }
+
+    fn show_problems(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
+        for (severity, count, name) in
+            [(Severity::Error, self.error_count, "Errors"), (Severity::Warning, self.warning_count, "Warnings")]
+        {
+            let icon = Some(severity_icon(severity));
+            if count > 0 && item(ui, self.theme, icon, &count.to_string(), name).clicked() {
+                actions.push(Action::Run(Command::ShowProblems));
             }
         }
     }

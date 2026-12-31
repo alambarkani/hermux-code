@@ -223,6 +223,7 @@ impl HermuxApp {
                 return false;
             }
         }
+        self.tell_servers_about_saving(id);
         if let Some(folder) = &mut self.folder {
             folder.repository.refresh();
             folder.tree.refresh();

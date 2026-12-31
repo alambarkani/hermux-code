@@ -3,6 +3,7 @@ mod driver;
 mod editing;
 mod extensions;
 mod files;
+mod problems;
 mod renaming;
 mod screenshots;
 mod source_control;

@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -7,10 +8,12 @@ use syntect::parsing::SyntaxReference;
 use super::document::Document;
 use super::editing::Indentation;
 use super::highlighter::{Highlighter, Span, Symbol, detect_syntax};
+use super::line_overlay::LineOverlay;
+use super::problem_overlay::ProblemOverlay;
 use super::recolored_spans::RecoloredSpans;
-use super::token_overlay::TokenOverlay;
 use crate::git::line_diff::{LineMarker, line_markers};
-use crate::language::tokens::DocumentTokens;
+use crate::language::problems::{FileProblems, Problem, Severity};
+use crate::language::tokens::{DocumentTokens, Token};
 use crate::theme::CodeTheme;
 
 const HIGHLIGHT_BUDGET: Duration = Duration::from_millis(5);
@@ -30,8 +33,10 @@ pub struct Buffer {
     /// The text that could not be written the last time it was tried.
     pub unsavable_revision: Option<u64>,
     /// What a language server says about the text, which counts more than its syntax.
-    token_overlay: Option<TokenOverlay>,
+    token_overlay: Option<LineOverlay<Token>>,
     token_revision: u64,
+    problem_overlay: Option<ProblemOverlay>,
+    problems_version: u64,
     last_edit: Instant,
     seen_revision: u64,
     markers: Vec<LineMarker>,
@@ -49,6 +54,8 @@ impl Buffer {
             unsavable_revision: None,
             token_overlay: None,
             token_revision: 0,
+            problem_overlay: None,
+            problems_version: 0,
             last_edit: Instant::now(),
             seen_revision: document.revision(),
             markers: Vec::new(),
@@ -74,7 +81,7 @@ impl Buffer {
     pub fn set_tokens(&mut self, tokens: DocumentTokens) {
         self.apply_line_changes();
         if tokens.text.is_instance(self.document.rope()) {
-            self.token_overlay = Some(TokenOverlay::new(tokens));
+            self.token_overlay = Some(LineOverlay::new(tokens.text, tokens.lines));
             self.token_revision += 1;
         }
     }
@@ -84,13 +91,51 @@ impl Buffer {
         self.token_revision += 1;
     }
 
+    /// Tells which report of a language server the problems are from.
+    pub fn problems_version(&self) -> u64 {
+        self.problems_version
+    }
+
+    pub fn set_problems(&mut self, version: u64, problems: Option<&FileProblems>) {
+        self.apply_line_changes();
+        self.problems_version = version;
+        self.problem_overlay = problems.map(|file| ProblemOverlay::new(file, self.document.rope()));
+    }
+
+    /// The bytes with problems in a line.
+    pub fn problems_in_line(&self, line: usize) -> Vec<(Range<usize>, &Problem)> {
+        let overlay = self.problem_overlay.as_ref();
+        overlay.map_or_else(Vec::new, |overlay| overlay.in_line(line, &self.document.line_text(line)))
+    }
+
+    /// Where problems start, from the top of the file.
+    pub fn problems(&self) -> Vec<(usize, &Problem)> {
+        let mut found: Vec<(usize, &Problem)> = Vec::new();
+        for (line, _) in self.problem_lines() {
+            let text = self.document.line_text(line);
+            let mut parts = self.problems_in_line(line);
+            parts.sort_by_key(|(range, _)| range.start);
+            for (range, problem) in parts {
+                if !found.iter().any(|(_, known)| std::ptr::eq(*known, problem)) {
+                    let column = text[..range.start].chars().count();
+                    found.push((self.document.line_start(line) + column, problem));
+                }
+            }
+        }
+        found
+    }
+
+    pub fn problem_lines(&self) -> impl Iterator<Item = (usize, Severity)> {
+        self.problem_overlay.iter().flat_map(ProblemOverlay::lines)
+    }
+
     /// The colours of a line.
     pub fn spans(&self, line: usize) -> Cow<'_, [Span]> {
         let spans = self.highlighter.spans(line);
         let tokens = self
             .token_overlay
             .as_ref()
-            .map_or_else(Vec::new, |overlay| overlay.tokens(line, &self.document.line_text(line)));
+            .map_or_else(Vec::new, |overlay| overlay.parts(line, &self.document.line_text(line)));
         if tokens.is_empty() {
             Cow::Borrowed(spans)
         } else {
@@ -107,6 +152,9 @@ impl Buffer {
         let changes = self.document.take_line_changes();
         self.highlighter.apply_changes(&changes);
         if let Some(overlay) = &mut self.token_overlay {
+            changes.iter().for_each(|change| overlay.apply_change(change));
+        }
+        if let Some(overlay) = &mut self.problem_overlay {
             changes.iter().for_each(|change| overlay.apply_change(change));
         }
     }

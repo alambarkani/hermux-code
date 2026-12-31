@@ -77,6 +77,16 @@ impl HermuxApp {
         self.document_sync.changed_at = None;
     }
 
+    pub(super) fn tell_servers_about_saving(&mut self, id: BufferId) {
+        self.sync_documents();
+        if let Some(buffer) = self.buffers.get(id)
+            && let Some(path) = buffer.document.path()
+            && let Some(server) = self.language_servers.for_language(buffer.highlighter.syntax_name())
+        {
+            server.file_saved(path);
+        }
+    }
+
     /// Only files in languages that have a server.
     fn document_states(&self) -> Vec<DocumentState> {
         self.buffers

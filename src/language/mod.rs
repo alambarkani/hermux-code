@@ -3,6 +3,7 @@
 pub mod code_info;
 pub mod definition;
 pub mod lsp;
+pub mod problems;
 pub mod rename;
 pub mod reply;
 pub mod suggestion_filter;
@@ -17,6 +18,7 @@ use ropey::Rope;
 
 use code_info::ParameterHints;
 use definition::Definition;
+use problems::ProblemReceiver;
 use rename::{RenameReply, RenameRequest};
 use reply::Reply;
 use suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions, TypingTriggers};
@@ -51,6 +53,13 @@ pub trait LanguageServer: Send + Sync {
     /// Servers that can tell what the words in the open documents are do so from now on, for all
     /// of them and again after every change.
     fn send_tokens_to(&self, _receiver: TokenReceiver) {}
+
+    /// Makes the server report mistakes in the code whenever it finds or no longer finds them.
+    fn send_problems_to(&self, _receiver: ProblemReceiver) {}
+
+    /// Tells about an open file after an update with its text. Some mistakes are only looked for
+    /// in saved files.
+    fn file_saved(&self, _path: &Path) {}
 
     fn typing_triggers(&self) -> TypingTriggers {
         TypingTriggers::default()
@@ -112,6 +121,12 @@ impl LanguageServers {
     pub fn send_tokens_to(&self, receiver: &TokenReceiver) {
         for server in &self.servers {
             server.send_tokens_to(Arc::clone(receiver));
+        }
+    }
+
+    pub fn send_problems_to(&self, receiver: &ProblemReceiver) {
+        for server in &self.servers {
+            server.send_problems_to(Arc::clone(receiver));
         }
     }
 

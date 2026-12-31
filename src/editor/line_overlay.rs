@@ -1,26 +1,74 @@
 use std::borrow::Cow;
+use std::ops::Range;
 
 use ropey::Rope;
 
 use super::document::LineChange;
-use crate::language::tokens::{DocumentTokens, Token};
+use crate::language::tokens::Token;
 
-/// Keeps the tokens of a language server in place while the text changes, until new ones arrive.
-pub struct TokenOverlay {
-    /// The text that the tokens belong to.
+/// Something that a language server says about a part of a line.
+pub trait LinePart: Clone {
+    /// Bytes in the line.
+    fn range(&self) -> &Range<usize>;
+
+    /// The same in another place.
+    fn at(&self, range: Range<usize>) -> Self;
+}
+
+impl LinePart for Token {
+    fn range(&self) -> &Range<usize> {
+        &self.range
+    }
+
+    fn at(&self, range: Range<usize>) -> Self {
+        Self { range, kind: self.kind }
+    }
+}
+
+/// Keeps what a language server has said in place while the text changes, until it reports again.
+pub struct LineOverlay<T> {
+    /// The text that the parts belong to.
     text: Rope,
-    tokens: Vec<Vec<Token>>,
+    parts: Vec<Vec<T>>,
     /// For each current line, the line in the text above that it was.
     origins: Vec<Option<usize>>,
 }
 
-impl TokenOverlay {
-    pub fn new(tokens: DocumentTokens) -> Self {
-        Self {
-            origins: (0..tokens.lines.len()).map(Some).collect(),
-            tokens: tokens.lines,
-            text: tokens.text,
+impl<T: LinePart> LineOverlay<T> {
+    /// Takes the parts of each line.
+    pub fn new(text: Rope, parts: Vec<Vec<T>>) -> Self {
+        Self { origins: (0..parts.len()).map(Some).collect(), parts, text }
+    }
+
+    /// For parts of an earlier text. They stay in the lines before and after what has changed.
+    pub fn for_changed_text(text: Rope, parts: Vec<Vec<T>>, current: &Rope) -> Self {
+        if text.is_instance(current) {
+            return Self::new(text, parts);
         }
+        let (old_count, new_count) = (text.len_lines(), current.len_lines());
+        let shorter = old_count.min(new_count);
+        let same_before = (0..shorter).take_while(|line| text.line(*line) == current.line(*line)).count();
+        let same_after = (1..=shorter - same_before)
+            .take_while(|back| text.line(old_count - back) == current.line(new_count - back))
+            .count();
+        let origins = (0..new_count)
+            .map(|line| {
+                if line < same_before {
+                    Some(line)
+                } else {
+                    (line >= new_count - same_after).then(|| line + old_count - new_count)
+                }
+            })
+            .collect();
+        Self { text, parts, origins }
+    }
+
+    /// The current lines that had parts, with these as they were.
+    pub fn occupied_lines(&self) -> impl Iterator<Item = (usize, &[T])> {
+        self.origins.iter().enumerate().filter_map(|(line, origin)| {
+            let parts = self.parts.get((*origin)?)?;
+            (!parts.is_empty()).then_some((line, parts.as_slice()))
+        })
     }
 
     pub fn apply_change(&mut self, change: &LineChange) {
@@ -36,16 +84,19 @@ impl TokenOverlay {
         self.origins.splice(first..=last, replacement);
     }
 
-    /// The tokens that still fit a line. Those that touch an edited part are left out.
-    pub fn tokens(&self, line: usize, current: &str) -> Vec<Token> {
+    /// What still fits a line. Parts that touch an edit are left out.
+    pub fn parts(&self, line: usize, current: &str) -> Vec<T> {
         let Some(origin) = self.origins.get(line).copied().flatten() else {
             return Vec::new();
         };
-        let tokens = &self.tokens[origin];
+        let parts = match self.parts.get(origin) {
+            Some(parts) if !parts.is_empty() => parts,
+            _ => return Vec::new(),
+        };
         let original: Cow<str> = self.text.line(origin).into();
         let original = original.trim_end_matches(['\n', '\r']);
         if original == current {
-            return tokens.clone();
+            return parts.clone();
         }
         let mut kept_start = common_length(original.chars(), current.chars());
         if continues_word(original, kept_start) || continues_word(current, kept_start) {
@@ -55,15 +106,16 @@ impl TokenOverlay {
             common_length(original[kept_start..].chars().rev(), current[kept_start..].chars().rev());
         let original_end = original.len() - kept_end;
         let current_end = current.len() - kept_end;
-        tokens
+        parts
             .iter()
-            .filter_map(|token| {
-                if token.range.end <= kept_start {
-                    Some(token.clone())
-                } else if token.range.start >= original_end {
+            .filter_map(|part| {
+                let range = part.range();
+                if range.end <= kept_start {
+                    Some(part.clone())
+                } else if range.start >= original_end {
                     let moved = |byte: usize| byte - original_end + current_end;
-                    let range = moved(token.range.start)..moved(token.range.end);
-                    (!continues_word(current, range.start)).then_some(Token { range, kind: token.kind })
+                    let range = moved(range.start)..moved(range.end);
+                    (!continues_word(current, range.start)).then(|| part.at(range))
                 } else {
                     None
                 }
@@ -92,7 +144,7 @@ mod tests {
     use crate::language::tokens::TokenKind;
 
     /// Classifies each word as a variable.
-    fn overlay(text: &str) -> TokenOverlay {
+    fn overlay(text: &str) -> LineOverlay<Token> {
         let lines = text
             .split('\n')
             .map(|line| {
@@ -107,11 +159,11 @@ mod tests {
                     .collect()
             })
             .collect();
-        TokenOverlay::new(DocumentTokens { path: "a".into(), text: Rope::from_str(text), lines })
+        LineOverlay::new(Rope::from_str(text), lines)
     }
 
-    fn words<'a>(overlay: &TokenOverlay, line: usize, current: &'a str) -> Vec<&'a str> {
-        overlay.tokens(line, current).into_iter().map(|token| &current[token.range]).collect()
+    fn words<'a>(overlay: &LineOverlay<Token>, line: usize, current: &'a str) -> Vec<&'a str> {
+        overlay.parts(line, current).into_iter().map(|token| &current[token.range]).collect()
     }
 
     #[test]

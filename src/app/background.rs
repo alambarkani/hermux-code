@@ -42,7 +42,7 @@ impl HermuxApp {
             self.groups.focus_editor();
         }
         self.sync_settled_documents();
-        self.poll_tokens();
+        self.poll_language_reports();
         self.poll_symbol_rename();
         self.poll_updates();
         self.poll_marketplace();

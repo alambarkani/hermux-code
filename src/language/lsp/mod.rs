@@ -8,6 +8,7 @@ mod documents;
 mod edits;
 mod messages;
 mod positions;
+mod problems;
 mod questions;
 mod semantic_tokens;
 mod suggestions;
@@ -16,7 +17,7 @@ mod tests;
 mod worker;
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
@@ -25,6 +26,7 @@ use serde_json::Value;
 
 use super::code_info::ParameterHints;
 use super::definition::Definition;
+use super::problems::ProblemReceiver;
 use super::rename::{RenameReply, RenameRequest};
 use super::reply::Reply;
 use super::suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions, TypingTriggers};
@@ -106,6 +108,14 @@ impl LanguageServer for LspServer {
 
     fn send_tokens_to(&self, receiver: TokenReceiver) {
         self.send(Event::SendTokensTo(receiver));
+    }
+
+    fn send_problems_to(&self, receiver: ProblemReceiver) {
+        self.send(Event::SendProblemsTo(receiver));
+    }
+
+    fn file_saved(&self, path: &Path) {
+        self.send(Event::Saved(path.to_path_buf()));
     }
 
     fn typing_triggers(&self) -> TypingTriggers {

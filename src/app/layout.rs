@@ -11,6 +11,7 @@ use super::editor_groups::{EditorGroup, Tab, TabContent};
 use crate::docking::{Axis, DockPanel, Edge};
 use crate::git::GitRepository;
 use crate::theme::ColorTheme;
+use crate::language::problems::Severity;
 use crate::ui::activity_bar::{self, SideView};
 use crate::ui::diff_view::change_color;
 use crate::ui::extension_page::ExtensionContext;
@@ -158,6 +159,8 @@ impl HermuxApp {
             repository: self.folder.as_ref().map(|folder| &folder.repository),
             buffer: self.active_buffer_id().and_then(|id| self.buffers.get(id)),
             update: self.updater.state(),
+            error_count: self.problems.count(Severity::Error),
+            warning_count: self.problems.count(Severity::Warning),
             pending_shortcut: self.pending_key.map(|key| key.label()),
         }
         .show(ui, &mut self.actions);

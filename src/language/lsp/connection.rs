@@ -58,6 +58,18 @@ impl Connection {
             }
             return;
         }
+        self.send_question(question, 1);
+    }
+
+    pub fn ask_again(&mut self, asked: AskedQuestion) {
+        let attempts = asked.attempts() + 1;
+        match asked.into_repeated(&self.documents) {
+            Ok(question) => self.send_question(question, attempts),
+            Err(asked) => asked.refuse("The code has changed meanwhile."),
+        }
+    }
+
+    fn send_question(&mut self, question: Question, attempts: usize) {
         if let Some(obstacle) = question.obstacle(&self.abilities) {
             question.refuse(obstacle);
             return;
@@ -67,7 +79,7 @@ impl Connection {
             return;
         };
         let method = question.method();
-        let asked = question.into_asked(&self.documents);
+        let asked = question.into_asked(&self.documents, attempts);
         self.request(method, parameters, PendingAnswer::Question(asked));
     }
 

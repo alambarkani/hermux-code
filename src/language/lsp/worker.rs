@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -11,16 +12,20 @@ use serde_json::{Value, json};
 use super::ServerConfig;
 use super::abilities::{Abilities, client_capabilities};
 use super::connection::{Connection, PendingAnswer};
-use super::documents::uri_of;
+use super::documents::{path_of, uri_of};
 use super::messages::read_message;
+use super::problems::read_problems;
 use super::questions::Question;
 use crate::language::OpenDocument;
+use crate::language::problems::{FileProblems, ProblemReceiver};
 use crate::language::suggestions::TypingTriggers;
 use crate::language::tokens::{DocumentTokens, TokenReceiver};
 use crate::process::launcher::{Launch, RunningProcess};
 
 /// Classifying all documents after every key press would keep the server from more urgent answers.
 const TOKEN_DELAY: Duration = Duration::from_millis(150);
+/// The codes for "content modified" and "server cancelled". The question itself was fine.
+const INTERRUPTIONS: [i64; 2] = [-32801, -32802];
 const METHOD_NOT_FOUND: i64 = -32601;
 const FILE_CHANGED: u8 = 2;
 const FILE_DELETED: u8 = 3;
@@ -30,6 +35,8 @@ pub enum Event {
     FilesChanged(Vec<PathBuf>),
     Ask(Question),
     SendTokensTo(TokenReceiver),
+    SendProblemsTo(ProblemReceiver),
+    Saved(PathBuf),
     FromServer(ConnectionId, ServerEvent),
     Stop,
 }
@@ -51,6 +58,9 @@ pub struct Worker {
     events: Sender<Event>,
     documents: Vec<OpenDocument>,
     token_receiver: Option<TokenReceiver>,
+    problem_receiver: Option<ProblemReceiver>,
+    /// Files whose problems would stay forever if the server stopped.
+    files_with_problems: HashSet<PathBuf>,
     tokens_due: Option<Instant>,
     /// Where the interface looks them up without waiting for this thread.
     typing_triggers: Arc<Mutex<TypingTriggers>>,
@@ -75,6 +85,8 @@ impl Worker {
             events,
             documents: Vec::new(),
             token_receiver: None,
+            problem_receiver: None,
+            files_with_problems: HashSet::new(),
             tokens_due: None,
             typing_triggers,
             connection: None,
@@ -93,6 +105,8 @@ impl Worker {
                     self.token_receiver = Some(receiver);
                     self.request_tokens();
                 }
+                Event::SendProblemsTo(receiver) => self.problem_receiver = Some(receiver),
+                Event::Saved(path) => self.report_saved_file(&path),
                 Event::FromServer(connection, _) if connection != self.last_connection => {}
                 Event::FromServer(_, ServerEvent::Message(message)) => self.handle_message(message),
                 Event::FromServer(_, ServerEvent::Disconnected) => self.handle_disconnect(),
@@ -144,6 +158,38 @@ impl Worker {
         {
             connection.request_tokens();
         }
+    }
+
+    fn report_saved_file(&mut self, path: &Path) {
+        if let Some(connection) = self.connection.as_mut().filter(|connection| connection.abilities.follows_saving)
+            && let Some(uri) = connection.documents.uri(path)
+        {
+            let parameters = json!({"textDocument": {"uri": uri}});
+            connection.notify("textDocument/didSave", parameters);
+        }
+    }
+
+    fn deliver_problems(&mut self, report: &Value) {
+        let path = report["uri"].as_str().and_then(|uri| path_of(&uri.parse().ok()?));
+        let (Some(path), Some(connection), Some(receive)) = (path, &self.connection, &self.problem_receiver) else {
+            return;
+        };
+        let diagnostics = &report["diagnostics"];
+        let problems = connection.documents.text_or_file(&path).map(|text| {
+            let problems = read_problems(diagnostics, &text);
+            FileProblems { path: path.clone(), text, problems }
+        });
+        // Files that are gone have no problems any more.
+        let problems = problems.unwrap_or_else(|_| no_problems(path.clone()));
+        if problems.problems.is_empty() {
+            // Servers also report the many files in which they find nothing.
+            if !self.files_with_problems.remove(&path) {
+                return;
+            }
+        } else {
+            self.files_with_problems.insert(path);
+        }
+        receive(problems);
     }
 
     fn report_changed_files(&mut self, paths: &[PathBuf]) {
@@ -221,11 +267,19 @@ impl Worker {
             (Some(method), None) if method == "experimental/serverStatus" => {
                 self.follow_loading(&message["params"]);
             }
+            (Some(method), None) if method == "textDocument/publishDiagnostics" => {
+                self.deliver_problems(&message["params"]);
+            }
             (Some(_), None) => {}
             (None, id) => {
                 let pending = id
                     .and_then(|id| id.as_i64())
                     .and_then(|id| self.connection.as_mut()?.pending.remove(&id));
+                let error_code = message["error"]["code"].as_i64();
+                if error_code.is_some_and(|code| INTERRUPTIONS.contains(&code)) {
+                    self.repeat_interrupted(pending);
+                    return;
+                }
                 let result = match message.get("error") {
                     Some(error) => Err(error["message"].as_str().unwrap_or("The language server failed.").to_owned()),
                     None => Ok(message["result"].take()),
@@ -246,6 +300,20 @@ impl Worker {
                     None => {}
                 }
             }
+        }
+    }
+
+    /// Servers give up on a question when they learn something new about the project meanwhile.
+    fn repeat_interrupted(&mut self, pending: Option<PendingAnswer>) {
+        match pending {
+            Some(PendingAnswer::Question(question)) => {
+                if let Some(connection) = &mut self.connection {
+                    connection.ask_again(question);
+                }
+            }
+            Some(PendingAnswer::Tokens { .. }) => self.tokens_due = Some(Instant::now() + TOKEN_DELAY),
+            Some(PendingAnswer::Initialize) => self.disconnect("The language server could not start."),
+            None => {}
         }
     }
 
@@ -341,6 +409,11 @@ impl Worker {
             return;
         };
         self.has_failed = true;
+        for path in self.files_with_problems.drain() {
+            if let Some(receive) = &self.problem_receiver {
+                receive(no_problems(path));
+            }
+        }
         for (_, pending) in connection.pending.drain() {
             if let PendingAnswer::Question(question) = pending {
                 question.refuse(reason);
@@ -351,6 +424,10 @@ impl Worker {
         }
         connection.stop();
     }
+}
+
+fn no_problems(path: PathBuf) -> FileProblems {
+    FileProblems { path, text: Rope::new(), problems: Vec::new() }
 }
 
 fn forward_messages(output: Box<dyn Read + Send>, id: ConnectionId, events: &Sender<Event>) {

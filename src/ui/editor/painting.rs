@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use eframe::egui::{
-    Align2, Color32, CornerRadius, Painter, Rect, Stroke, StrokeKind, pos2, vec2,
+    Align2, Color32, CornerRadius, Painter, Rect, Shape, Stroke, StrokeKind, pos2, vec2,
 };
 
 use super::line_layout::{LineLayout, TextMetrics};
@@ -110,6 +110,24 @@ impl TextPainter<'_> {
                     self.range(&range, color, None);
                 }
             }
+        }
+    }
+
+    /// Underlines bytes of a line the way editors mark mistakes.
+    pub fn wave(&self, line: &VisibleLine, bytes: &Range<usize>, color: Color32) {
+        const STEP: f32 = 2.0;
+        const HEIGHT: f32 = 2.0;
+        let x = |byte: usize| self.text_left + line.layout.x_of(line.text[..byte].chars().count());
+        let left = x(bytes.start).max(self.area.left());
+        let right = x(bytes.end).min(self.area.right());
+        let bottom = line.top + self.metrics.line_height - 1.0;
+        let count = ((right - left) / STEP).ceil().max(0.0) as usize;
+        let points = (0..=count).map(|index| {
+            let y = if index % 2 == 0 { bottom } else { bottom - HEIGHT };
+            pos2((left + index as f32 * STEP).min(right), y)
+        });
+        if count > 0 {
+            self.painter.add(Shape::line(points.collect(), Stroke::new(1.0, color)));
         }
     }
 

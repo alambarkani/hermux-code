@@ -78,11 +78,12 @@ HermuxCode asks a server for what it announces to support:
 | Suggestions | While typing a word, after the server's `triggerCharacters`, or with `Ctrl+Space`. `Enter` or `Tab` inserts one, with its import if it has one. `Tab` then visits the places to fill in |
 | Parameter hints | After the server's `triggerCharacters` for signatures, or with `Ctrl+Shift+Space` |
 | Explanations | With the pointer on a word, or with `Ctrl+K Ctrl+I` |
+| Errors and warnings | Whenever the server publishes them. It is told about every saved file if it wants to be. `F8` goes to the next one, `Ctrl+Shift+M` lists those of the project |
 | Definitions | With `F12`, or `Ctrl` and a click on a name. `Alt+Left` goes back |
 | Renaming symbols | With `F2` |
 | [Colors of code](#colors-of-code) | Always |
 
-Errors in code are not supported yet. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
+Mere hints are left out. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
 
 ### Colors of code
 
