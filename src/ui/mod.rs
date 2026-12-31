@@ -17,6 +17,7 @@ pub mod settings_page;
 pub mod shortcuts_page;
 pub mod status_bar;
 pub mod style;
+mod system_fonts;
 pub mod tab_bar;
 pub mod title_bar;
 pub mod welcome;

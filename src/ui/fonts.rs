@@ -1,7 +1,8 @@
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use eframe::egui::{Context, FontData, FontDefinitions, FontFamily, FontId};
+
+use super::system_fonts::{install_fallbacks, read_system_font};
 
 const CODE: &[u8] = include_bytes!("../../assets/fonts/JetBrainsMono.ttf");
 const CODE_ITALIC: &[u8] = include_bytes!("../../assets/fonts/JetBrainsMono-Italic.ttf");
@@ -27,8 +28,7 @@ pub fn install(context: &Context) {
     let codicons = add("Codicons", FontData::from_static(CODICONS));
     let file_icons = add("Seti", FontData::from_static(FILE_ICONS));
     let mut load_system_font = |file: &str| {
-        let data = std::fs::read(system_font_folder()?.join(file)).ok()?;
-        Some(add(file, FontData::from_owned(data)))
+        Some(add(file, read_system_font(file)?))
     };
     let interface = load_system_font("segoeui.ttf");
     let semibold = load_system_font("seguisb.ttf").or_else(|| interface.clone());
@@ -55,10 +55,7 @@ pub fn install(context: &Context) {
     ];
     fonts.families.extend(families);
     context.set_fonts(fonts);
-}
-
-fn system_font_folder() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("WINDIR")?).join("Fonts"))
+    install_fallbacks(context);
 }
 
 pub fn interface(size: f32) -> FontId {
