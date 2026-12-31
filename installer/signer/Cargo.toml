@@ -3,6 +3,7 @@ name = "release-signer"
 version = "0.1.0"
 edition = "2024"
 description = "Creates the key for HermuxCode updates and signs releases with it"
+license = "MIT"
 publish = false
 
 [dependencies]
