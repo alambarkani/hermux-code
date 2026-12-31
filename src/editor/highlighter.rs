@@ -362,7 +362,7 @@ mod tests {
         let mut highlighter = highlighter("a.rs");
         assert!(!highlighter.advance(&document, NO_LIMIT));
         let colors: Vec<_> = highlighter.spans(0).iter().map(|span| span.color).collect();
-        assert!(colors.contains(&Color32::from_rgb(0xD3, 0xAE, 0x68)));
+        assert!(colors.contains(&Color32::from_rgb(0x9A, 0xA7, 0xB2)));
         assert!(colors.contains(&Color32::from_rgb(0x9D, 0xB5, 0x8A)));
     }
 
