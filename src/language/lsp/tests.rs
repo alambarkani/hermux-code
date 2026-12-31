@@ -11,9 +11,9 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::documents::uri_of;
-use super::launcher::Launched;
 use super::messages::{read_message, write_message};
 use super::*;
+use crate::process::launcher::Launched;
 use crate::language::rename::{PendingRename, RenameAnswer, TextPosition};
 
 const TIMEOUT: Duration = Duration::from_secs(10);

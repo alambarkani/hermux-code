@@ -7,6 +7,7 @@ mod editor_groups;
 mod extension_handler;
 mod file_handler;
 mod action_handler;
+mod activity;
 mod language_sync;
 mod layout;
 mod navigation;
@@ -34,6 +35,7 @@ use symbol_rename::SymbolRename;
 
 use crate::docking::PanelPlacement;
 use crate::extensions::LoadedExtensions;
+use crate::extensions::background_program::BackgroundPrograms;
 use crate::extensions::marketplace::Marketplace;
 use crate::language::LanguageServers;
 use crate::settings::{ConfigStore, Session, Settings};
@@ -66,6 +68,7 @@ pub struct HermuxApp {
     extensions: LoadedExtensions,
     marketplace: Marketplace,
     language_servers: LanguageServers,
+    background_programs: BackgroundPrograms,
     document_sync: DocumentSync,
     groups: EditorGroups,
     history: NavigationHistory,
@@ -117,6 +120,7 @@ impl HermuxApp {
             buffers: BufferStore::default(),
             extensions: LoadedExtensions::default(),
             language_servers: LanguageServers::default(),
+            background_programs: BackgroundPrograms::default(),
             document_sync: DocumentSync::default(),
             groups: EditorGroups::default(),
             history: NavigationHistory::default(),

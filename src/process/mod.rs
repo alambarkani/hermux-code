@@ -1,3 +1,8 @@
+//! Starting other programs.
+
+pub mod launcher;
+mod program;
+
 use std::process::Command;
 
 /// Keeps console programs from flashing a window on Windows.

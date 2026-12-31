@@ -2,10 +2,8 @@
 
 mod documents;
 mod edits;
-mod launcher;
 mod messages;
 mod positions;
-mod program;
 #[cfg(test)]
 mod tests;
 mod worker;
@@ -19,7 +17,7 @@ use serde_json::Value;
 
 use super::rename::{RenameReply, RenameRequest};
 use super::{LanguageServer, OpenDocument};
-use launcher::{Launch, launch_program};
+use crate::process::launcher::{Launch, launch_program};
 use worker::{Event, Worker};
 
 /// How an extension describes a language server.
@@ -45,7 +43,9 @@ pub struct LspServer {
 impl LspServer {
     pub fn new(config: ServerConfig, root: Option<PathBuf>) -> Self {
         let program = config.clone();
-        Self::with_launcher(config, root, Box::new(move || launch_program(&program)))
+        Self::with_launcher(config, root, Box::new(move || {
+            launch_program("language server", &program.command, &program.arguments, &program.extension_folder)
+        }))
     }
 
     fn with_launcher(config: ServerConfig, root: Option<PathBuf>, launch: Launch) -> Self {

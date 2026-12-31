@@ -45,6 +45,7 @@ impl HermuxApp {
         self.poll_symbol_rename();
         self.poll_updates();
         self.poll_marketplace();
+        self.update_background_programs();
         self.update_change_markers();
         self.update_diffs();
         self.pin_edited_previews();

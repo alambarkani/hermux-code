@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read, Write};
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -7,32 +8,31 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, bounded};
 
-use super::ServerConfig;
+use super::hide_console_window;
 use super::program::find_program;
-use crate::process::hide_console_window;
 
 const TIME_TO_EXIT: Duration = Duration::from_secs(2);
 const TIME_TO_READ_ERRORS: Duration = Duration::from_millis(500);
 const REMEMBERED_ERROR_LINES: usize = 3;
 
-/// Starts a server. Tests replace this to talk to a server in the same process.
+/// Starts a program of an extension. Tests replace this to talk to one in the same process.
 pub type Launch = Box<dyn Fn() -> Result<Launched, String> + Send>;
 
 pub struct Launched {
     pub input: Box<dyn Write + Send>,
     pub output: Box<dyn Read + Send>,
-    pub process: Option<ServerProcess>,
+    pub process: Option<RunningProcess>,
 }
 
-pub struct ServerProcess {
+pub struct RunningProcess {
     child: Child,
     last_errors: Arc<Mutex<VecDeque<String>>>,
     /// Disconnects once all errors have been read.
     errors_end: Receiver<()>,
 }
 
-impl ServerProcess {
-    /// The last lines that a server has written about its problems before it ended.
+impl RunningProcess {
+    /// The last lines that the program has written about its problems before it ended.
     pub fn last_errors(&self) -> String {
         let _ = self.errors_end.recv_timeout(TIME_TO_READ_ERRORS);
         let lines = self.last_errors.lock().unwrap_or_else(PoisonError::into_inner);
@@ -53,24 +53,30 @@ impl ServerProcess {
     }
 }
 
-pub fn launch_program(config: &ServerConfig) -> Result<Launched, String> {
-    let program = find_program(&config.command, &config.extension_folder)
-        .ok_or_else(|| format!("The language server {} is not installed.", config.command))?;
+/// The kind says what the program is in messages, for example `language server`.
+pub fn launch_program(
+    kind: &str,
+    command_name: &str,
+    arguments: &[String],
+    extension_folder: &Path,
+) -> Result<Launched, String> {
+    let program = find_program(command_name, extension_folder)
+        .ok_or_else(|| format!("The {kind} {command_name} is not installed."))?;
     let mut command = Command::new(program);
     command
-        .args(&config.arguments)
+        .args(arguments)
         // Not the open folder: Windows would look for further programs there first.
-        .current_dir(&config.extension_folder)
+        .current_dir(extension_folder)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     hide_console_window(&mut command);
     let mut child = command
         .spawn()
-        .map_err(|error| format!("The language server {} could not be started: {error}", config.command))?;
+        .map_err(|error| format!("The {kind} {command_name} could not be started: {error}"))?;
     let (Some(input), Some(output), Some(errors)) = (child.stdin.take(), child.stdout.take(), child.stderr.take())
     else {
-        return Err(format!("The language server {} could not be connected.", config.command));
+        return Err(format!("The {kind} {command_name} could not be connected."));
     };
     let last_errors = Arc::new(Mutex::new(VecDeque::new()));
     let collected = Arc::clone(&last_errors);
@@ -82,11 +88,11 @@ pub fn launch_program(config: &ServerConfig) -> Result<Launched, String> {
     Ok(Launched {
         input: Box::new(input),
         output: Box::new(output),
-        process: Some(ServerProcess { child, last_errors, errors_end }),
+        process: Some(RunningProcess { child, last_errors, errors_end }),
     })
 }
 
-/// Reads everything, because a server would stop once the pipe is full.
+/// Reads everything, because a program would stop once the pipe is full.
 fn collect_last_lines(errors: impl Read, last_lines: &Mutex<VecDeque<String>>) {
     for line in BufReader::new(errors).split(b'\n') {
         let Ok(line) = line else {

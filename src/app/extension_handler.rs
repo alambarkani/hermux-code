@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use super::HermuxApp;
 use super::action::Action;
+use crate::extensions::background_program::BackgroundPrograms;
 use crate::extensions::load_extensions;
 use crate::extensions::marketplace::MarketplaceEvent;
 use crate::language::LanguageServers;
@@ -17,6 +18,13 @@ impl HermuxApp {
             self.notifications.error(format!("The extension {name} could not be loaded: {}", broken.error));
         }
         self.start_language_servers();
+        self.start_background_programs();
+    }
+
+    fn start_background_programs(&mut self) {
+        let programs = self.extensions.extensions.iter().flat_map(|extension| &extension.background_programs);
+        let context = self.context.clone();
+        self.background_programs = BackgroundPrograms::start(programs.cloned().collect(), move || context.request_repaint());
     }
 
     pub(super) fn reload_extensions(&mut self) {
@@ -45,7 +53,7 @@ impl HermuxApp {
 
     pub(super) fn poll_marketplace(&mut self) {
         for event in self.marketplace.poll() {
-            // Even after a failure, because the servers may have been stopped for the change.
+            // Even after a failure, because the programs may have been stopped for the change.
             self.load_extensions();
             match event {
                 MarketplaceEvent::Installed { name, version } => {
@@ -82,7 +90,7 @@ impl HermuxApp {
             return;
         };
         if self.extensions.contains(id) {
-            self.stop_language_servers();
+            self.stop_extension_programs();
         }
         self.marketplace.install(extension);
     }
@@ -92,12 +100,17 @@ impl HermuxApp {
             return;
         }
         if let Some(extension) = self.extensions.find(id).cloned() {
-            self.stop_language_servers();
+            self.stop_extension_programs();
             self.marketplace.remove(&extension);
         }
     }
 
-    /// Running servers keep the folder of their extension from being replaced.
+    /// Running programs keep the folder of their extension from being replaced.
+    fn stop_extension_programs(&mut self) {
+        self.stop_language_servers();
+        self.background_programs = BackgroundPrograms::default();
+    }
+
     fn stop_language_servers(&mut self) {
         self.language_servers = LanguageServers::default();
         self.document_sync.reset();

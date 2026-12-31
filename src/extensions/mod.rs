@@ -1,5 +1,6 @@
 //! Extensions are folders with an `extension.ron`, which says what they add to the editor.
 
+pub mod background_program;
 mod manifest;
 pub mod marketplace;
 
@@ -9,6 +10,7 @@ use std::path::{Path, PathBuf};
 use semver::Version;
 
 use crate::language::lsp::ServerConfig;
+use background_program::ProgramConfig;
 
 const MANIFEST_NAME: &str = "extension.ron";
 
@@ -23,6 +25,7 @@ pub struct Extension {
     /// The folder is a link to where the extension is developed.
     pub is_linked: bool,
     pub language_servers: Vec<ServerConfig>,
+    pub background_programs: Vec<ProgramConfig>,
 }
 
 impl Extension {
@@ -120,7 +123,7 @@ mod tests {
             "rust",
             r#"(name: "Rust", language_servers: [(command: "ra", languages: {"Rust": "rust"})])"#,
         );
-        write_extension(folder.path(), "empty", r#"(name: "Empty", version: "1.0.0")"#);
+        write_extension(folder.path(), "empty", r#"(name: "Empty", version: "1.0.0", background_programs: [(command: "bin/x", settings: {"a": 1})])"#);
         write_extension(folder.path(), "broken", "{");
         write_extension(
             folder.path(),
@@ -132,6 +135,8 @@ mod tests {
         let names: Vec<_> = loaded.extensions.iter().map(|extension| extension.name.as_str()).collect();
         assert_eq!(names, ["Empty", "Rust"]);
         assert_eq!(loaded.extensions[0].version, Some(Version::new(1, 0, 0)));
+        let program = &loaded.extensions[0].background_programs[0];
+        assert_eq!((program.command.as_str(), &program.settings), ("bin/x", &json!({"a": 1})));
         assert_eq!((&loaded.extensions[1].version, loaded.extensions[1].is_linked), (&None, false));
         let server = &loaded.extensions[1].language_servers[0];
         assert_eq!((server.command.as_str(), server.languages["Rust"].as_str()), ("ra", "rust"));

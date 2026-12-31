@@ -1,7 +1,7 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// Finds the program of a language server. Commands with a slash are inside of the extension,
+/// Finds a program of an extension. Commands with a slash are inside of the extension,
 /// others in the `PATH`. The open folder is never searched, because its files may not be trusted.
 pub fn find_program(command: &str, extension_folder: &Path) -> Option<PathBuf> {
     if command.contains(['/', '\\']) {

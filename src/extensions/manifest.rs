@@ -7,6 +7,7 @@ use semver::Version;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use super::background_program::ProgramConfig;
 use super::{Extension, is_link};
 use crate::editor::highlighter::syntax_names;
 use crate::language::lsp::ServerConfig;
@@ -20,6 +21,8 @@ struct Manifest {
     description: String,
     #[serde(default)]
     language_servers: Vec<ServerManifest>,
+    #[serde(default)]
+    background_programs: Vec<ProgramManifest>,
 }
 
 #[derive(Deserialize)]
@@ -31,6 +34,15 @@ struct ServerManifest {
     languages: HashMap<String, String>,
     #[serde(default)]
     initialization_options: Value,
+    #[serde(default)]
+    settings: Value,
+}
+
+#[derive(Deserialize)]
+struct ProgramManifest {
+    command: String,
+    #[serde(default)]
+    arguments: Vec<String>,
     #[serde(default)]
     settings: Value,
 }
@@ -62,6 +74,16 @@ pub fn load(path: &Path) -> Result<Extension> {
             extension_folder: folder.to_path_buf(),
         })
         .collect();
+    let background_programs = manifest
+        .background_programs
+        .into_iter()
+        .map(|program| ProgramConfig {
+            command: program.command,
+            arguments: program.arguments,
+            settings: program.settings,
+            extension_folder: folder.to_path_buf(),
+        })
+        .collect();
     Ok(Extension {
         name: manifest.name,
         version: manifest.version,
@@ -69,5 +91,6 @@ pub fn load(path: &Path) -> Result<Extension> {
         description: manifest.description,
         manifest_path: path.to_path_buf(),
         language_servers,
+        background_programs,
     })
 }

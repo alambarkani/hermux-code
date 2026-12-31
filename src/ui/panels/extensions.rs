@@ -6,6 +6,7 @@ use eframe::egui::{ScrollArea, Ui};
 use super::{header, hint, row_buttons};
 use crate::app::action::Action;
 use crate::app::command::Command;
+use crate::extensions::background_program::ProgramConfig;
 use crate::extensions::marketplace::{ListedExtension, Marketplace};
 use crate::extensions::{BrokenExtension, Extension, LoadedExtensions};
 use crate::language::lsp::ServerConfig;
@@ -151,6 +152,9 @@ impl ExtensionsPanel {
             for server in &extension.language_servers {
                 show_server(ui, theme, server);
             }
+            for program in &extension.background_programs {
+                show_program(ui, theme, program);
+            }
         }
     }
 }
@@ -165,6 +169,15 @@ fn show_server(ui: &mut Ui, theme: &ColorTheme, server: &ServerConfig) {
         .show(ui, theme)
         .response
         .on_hover_text(format!("Language server for {languages}"));
+}
+
+fn show_program(ui: &mut Ui, theme: &ColorTheme, program: &ProgramConfig) {
+    ListRow::new(&program.command, theme.color("sideBar.foreground"))
+        .depth(6)
+        .detail("Runs in the background")
+        .show(ui, theme)
+        .response
+        .on_hover_text("Runs in the background and hears which file is active");
 }
 
 fn show_broken(ui: &mut Ui, theme: &ColorTheme, broken: &BrokenExtension, actions: &mut Vec<Action>) {

@@ -44,6 +44,32 @@ A server starts with the first open file in one of its languages and works on th
 
 Language servers are used for renaming symbols (`F2`) so far. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
 
+## Background programs
+
+An extension can run programs of its own next to the editor, which hear what is being worked on. This is how an extension can show it in Discord, for example:
+
+```ron
+background_programs: [
+    (
+        command: "bin/discord-presence",
+        settings: { "show_file": true },
+    ),
+],
+```
+
+`command` and the optional `arguments` work as for language servers. The optional `settings` are for the program.
+
+A program starts with the editor and receives one line of JSON for each event on its standard input, encoded in UTF-8:
+
+```json
+{"event":"start","editorVersion":"0.4.0","settings":{"show_file":true}}
+{"event":"activity","folder":"C:\\shapes","file":"C:\\shapes\\main.rs","language":"Rust"}
+```
+
+`activity` follows whenever the open folder or the active file changes. Its values are `null` if there is none, and `file` also for files that were never saved. Programs have to ignore events and fields that they do not know.
+
+The input ends when the editor closes, or when the extension is changed or uninstalled. The program then has two seconds to end. If it ends earlier, the editor shows the last lines of its standard error. Its standard output is ignored.
+
 ## The marketplace
 
 The editor downloads `marketplace.ron` from the `main` branch of the marketplace's repository once the Extensions view is shown, and again after an hour or with **Extensions: Reload Extensions**. It contains the version of every extension and the checksums of its files, which are compared before anything is installed. Unlike updates of the editor, the list is not signed: whoever can push to that repository decides what it offers.

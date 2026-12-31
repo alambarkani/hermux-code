@@ -9,11 +9,11 @@ use serde_json::{Value, json};
 use super::ServerConfig;
 use super::documents::{SyncedDocuments, uri_of};
 use super::edits::read_workspace_edit;
-use super::launcher::{Launch, ServerProcess};
 use super::messages::{read_message, write_message};
 use super::positions::PositionConverter;
 use crate::language::OpenDocument;
 use crate::language::rename::{RenameReply, RenameRequest};
+use crate::process::launcher::{Launch, RunningProcess};
 
 const METHOD_NOT_FOUND: i64 = -32601;
 const FILE_CHANGED: u8 = 2;
@@ -52,7 +52,7 @@ pub struct Worker {
 struct Connection {
     /// Closed when stopping, which is how servers without other means notice it.
     input: Option<Box<dyn Write + Send>>,
-    process: Option<ServerProcess>,
+    process: Option<RunningProcess>,
     last_id: i64,
     pending: HashMap<i64, PendingAnswer>,
     /// Renames from before the server was ready.
@@ -283,7 +283,7 @@ impl Worker {
             .connection
             .as_ref()
             .and_then(|connection| connection.process.as_ref())
-            .map(ServerProcess::last_errors)
+            .map(RunningProcess::last_errors)
             .unwrap_or_default();
         self.disconnect(format!("The language server has stopped. {errors}").trim_end());
     }
