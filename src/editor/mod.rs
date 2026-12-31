@@ -1,4 +1,7 @@
 pub mod buffer;
+mod code_colors;
+mod code_words;
+mod css_properties;
 pub mod document;
 pub mod editing;
 pub mod find;

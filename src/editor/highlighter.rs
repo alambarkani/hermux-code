@@ -1,12 +1,15 @@
+use std::ops::Range;
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use eframe::egui::Color32;
 use syntect::highlighting::{
-    FontStyle, HighlightIterator, HighlightState, Highlighter as SyntectHighlighter, Theme,
+    FontStyle, HighlightIterator, HighlightState, Highlighter as SyntectHighlighter, Style, Theme,
 };
 use syntect::parsing::{ParseState, Scope, ScopeStack, ScopeStackOp, SyntaxReference, SyntaxSet};
 
+use super::code_colors::{RecoloredSpans, RoleColors, color_of};
+use super::code_words::{Piece, code_roles};
 use super::document::{Document, LineChange};
 
 static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_newlines);
@@ -74,6 +77,17 @@ pub struct Span {
     pub color: Color32,
     pub italic: bool,
     pub bold: bool,
+}
+
+impl Span {
+    fn new(end: usize, style: Style) -> Self {
+        Self {
+            end,
+            color: color_of(style),
+            italic: style.font_style.contains(FontStyle::ITALIC),
+            bold: style.font_style.contains(FontStyle::BOLD),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,6 +220,7 @@ impl Highlighter {
         self.revision += 1;
         let theme = Arc::clone(&self.theme);
         let highlighter = SyntectHighlighter::new(&theme);
+        let role_colors = RoleColors::new(&highlighter);
         while self.next_line < line_count {
             let index = self.next_line;
             let caught_up = index >= self.edited_until
@@ -225,7 +240,7 @@ impl Highlighter {
                 self.edited_until = 0;
                 continue;
             }
-            self.highlight_line(document, index, &highlighter);
+            self.highlight_line(document, index, &highlighter, &role_colors);
             self.next_line += 1;
             if index.is_multiple_of(16) && started.elapsed() > budget {
                 return true;
@@ -236,7 +251,13 @@ impl Highlighter {
         false
     }
 
-    fn highlight_line(&mut self, document: &Document, index: usize, highlighter: &SyntectHighlighter) {
+    fn highlight_line(
+        &mut self,
+        document: &Document,
+        index: usize,
+        highlighter: &SyntectHighlighter,
+        role_colors: &RoleColors,
+    ) {
         let keeps_state = index.is_multiple_of(LINES_BETWEEN_SAVED_STATES)
             || self.lines[index].state_before.is_some();
         let state_before = keeps_state.then(|| Box::new(self.state.clone()));
@@ -248,27 +269,40 @@ impl Highlighter {
             let text = format!("{}\n", document.line_text(index));
             if let Ok(operations) = self.state.parse.parse_line(&text, &SYNTAXES) {
                 line.symbol = find_symbol(&text, &operations);
-                line.spans = HighlightIterator::new(
-                    &mut self.state.highlight,
-                    &operations,
-                    &text,
-                    highlighter,
-                )
-                .scan(0, |end, (style, piece)| {
-                    *end += piece.len();
-                    let color = style.foreground;
-                    Some(Span {
-                        end: *end,
-                        color: Color32::from_rgb(color.r, color.g, color.b),
-                        italic: style.font_style.contains(FontStyle::ITALIC),
-                        bold: style.font_style.contains(FontStyle::BOLD),
+                let pieces = marked_pieces(self.state.highlight.path.clone(), &text, &operations);
+                let spans =
+                    HighlightIterator::new(&mut self.state.highlight, &operations, &text, highlighter)
+                        .scan(0, |end, (style, piece)| {
+                            *end += piece.len();
+                            Some(Span::new(*end, style))
+                        })
+                        .collect();
+                line.spans = code_roles(&text, &pieces)
+                    .into_iter()
+                    .fold(RecoloredSpans::new(spans), |spans, (range, role)| {
+                        spans.recolor(range, role_colors.color(role))
                     })
-                })
-                .collect();
+                    .finish();
             }
         }
         self.lines[index] = line;
     }
+}
+
+fn marked_pieces(mut scopes: ScopeStack, text: &str, operations: &[(usize, ScopeStackOp)]) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let mut start = 0;
+    let steps = operations.iter().map(|(offset, operation)| (*offset, Some(operation)));
+    for (end, operation) in steps.chain([(text.len(), None)]) {
+        if start < end {
+            pieces.push(Piece::new(start..end, text, scopes.as_slice()));
+            start = end;
+        }
+        if operation.is_some_and(|operation| scopes.apply(operation).is_err()) {
+            break;
+        }
+    }
+    pieces
 }
 
 fn initial_state(syntax: &SyntaxReference, theme: &Theme) -> ParserState {
@@ -362,8 +396,78 @@ mod tests {
         let mut highlighter = highlighter("a.rs");
         assert!(!highlighter.advance(&document, NO_LIMIT));
         let colors: Vec<_> = highlighter.spans(0).iter().map(|span| span.color).collect();
-        assert!(colors.contains(&Color32::from_rgb(0xFF, 0x7A, 0xB8)));
-        assert!(colors.contains(&Color32::from_rgb(0xA3, 0xDB, 0x7A)));
+        assert!(colors.contains(&theme_color("keyword")));
+        assert!(colors.contains(&theme_color("string")));
+    }
+
+    fn theme_color(scope: &str) -> Color32 {
+        let theme = ColorTheme::load(ThemeKind::HermuxDark).syntax;
+        color_of(SyntectHighlighter::new(&theme).style_for_stack(&[Scope::new(scope).unwrap()]))
+    }
+
+    /// The parts of a line in the colour for what is not valid in the language.
+    fn unrecognized(file_name: &str, line: &str) -> Vec<String> {
+        let mut highlighter = highlighter(file_name);
+        highlighter.advance(&document(line), NO_LIMIT);
+        let unrecognized = ColorTheme::load(ThemeKind::HermuxDark).color("editor.foreground");
+        let mut start = 0;
+        let mut parts = Vec::new();
+        for span in highlighter.spans(0) {
+            let part = line[start..span.end.min(line.len())].trim();
+            if span.color == unrecognized && !part.is_empty() {
+                parts.push(part.to_owned());
+            }
+            start = span.end;
+        }
+        parts
+    }
+
+    #[test]
+    fn valid_code_is_never_in_the_color_of_mistakes() {
+        for (file_name, line) in [
+            ("a.rs", "pub fn text<T: ?Sized>(&self, rope: &Rope) -> Option<&'a str> { self.rope as u8 }"),
+            ("a.rs", "    let mut x = vec![Selection::caret(0), MAX]; for a in b { println!(\"{x}\") }"),
+            ("a.rs", "pub(crate) struct Point<T> where T: Copy { pub x: f32 }"),
+            ("a.rs", "impl<T> Trait for Wrapper<T> { type Item = Box<dyn Fn(u8) -> T>; }"),
+            ("a.js", "async function* go({ a, ...b }) { return a?.b instanceof C || typeof d; }"),
+            ("a.js", "class A extends B { static get size() { return new Map(this.#x); } }"),
+            ("a.ts", "export type Keys<T> = keyof T; declare const a: readonly string[];"),
+            ("a.tsx", "const view = <View title=\"x\" onPress={() => go(item)} />;"),
+            ("a.py", "from os.path import join as j; x = [a for a in b if a is not None]"),
+            ("a.py", "    async def run(self, *args: int) -> Point: match = self.a(b)"),
+            ("a.go", "func (d *Document) Text(name string, size MyInt) (Rope, error) { x := d.rope }"),
+            ("a.c", "static foo_t *make(size_t n) { retry: return a->b; }"),
+            ("a.css", ".a:hover > b { gap: 1px; margin-inline-start: 0; -webkit-app-region: drag; --x: 1 }"),
+            ("a.json", "{\"a\": [true, null, 1.5]}"),
+            ("a.toml", "[dependencies.serde]"),
+            ("a.sql", "SELECT a FROM b WHERE c = 1"),
+        ] {
+            assert_eq!(unrecognized(file_name, line), Vec::<String>::new(), "{line}");
+        }
+    }
+
+    #[test]
+    fn words_that_the_language_does_not_know_stand_out() {
+        for (file_name, line, expected) in [
+            ("a.rs", "fucn main() { lett x = 1; }", vec!["fucn", "lett"]),
+            ("a.rs", "function main() {}", vec!["function"]),
+            ("a.rs", "pubb fn main() {}", vec!["pubb"]),
+            ("a.js", "def main() { retrun x }", vec!["def", "retrun"]),
+            ("a.ts", "cosnt a: string = b;", vec!["cosnt"]),
+            ("a.py", "deff main(a):", vec!["deff"]),
+            ("a.go", "fucn main() {}", vec!["fucn"]),
+            ("a.css", "a { colr: red; }", vec!["colr"]),
+            ("a.json", "{\"a\": tru}", vec!["t", "r", "u"]),
+        ] {
+            let found = unrecognized(file_name, line);
+            assert_eq!(found, expected, "{line}");
+        }
+    }
+
+    #[test]
+    fn text_between_tags_is_not_colored_as_code() {
+        let line = "const a = <p>Hello big (world)</p>;";
+        assert_eq!(unrecognized("a.tsx", line), ["Hello big (world)"]);
     }
 
     #[test]
