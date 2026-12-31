@@ -193,7 +193,7 @@ fn replacing_in_files_keeps_encodings_and_names_the_files_it_could_not_change() 
     driver.run(Command::ReplaceInFiles);
     driver.type_text("needle");
     driver.wait_until("all files are found", |app| {
-        app.search.search.results.len() == 3 && !app.search.search.is_running
+        app.search.search.results.len() == 3 && app.search.can_replace()
     });
     driver.app().search.replacement = "\u{e8}".to_owned();
     driver.app().perform(Action::ReplaceInFiles);
@@ -204,6 +204,9 @@ fn replacing_in_files_keeps_encodings_and_names_the_files_it_could_not_change() 
 
     driver.app().search.query.pattern = "\u{e9}".to_owned();
     driver.app().search.replacement = "\u{416}".to_owned();
+    driver.wait_until("letters are found in both encodings", |app| {
+        app.search.search.results.len() == 2 && app.search.can_replace()
+    });
     driver.app().perform(Action::ReplaceInFiles);
     assert_eq!(bytes(&driver, "a.txt"), b"\xE8 \xE9");
     assert_eq!(bytes(&driver, "b.txt"), utf16("\u{e8} \u{416}"));

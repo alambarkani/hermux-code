@@ -1,6 +1,7 @@
 pub mod file_filter;
 pub mod file_index;
 pub mod file_operations;
+mod file_searcher;
 pub mod file_tree;
 pub mod text_search;
 pub mod trust;

@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
 use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 
 use crate::atomic_file;
 use crate::docking::PanelPlacement;

@@ -9,7 +9,7 @@ use super::text_decoding::Decoding;
 use super::text_encoding::{TextEncoding, UnencodableCharacter};
 use crate::atomic_file;
 
-const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineEnding {

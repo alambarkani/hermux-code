@@ -5,16 +5,17 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
 use crossbeam_channel::{Receiver, Sender, unbounded};
-use grep_regex::RegexMatcherBuilder;
+use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 use grep_searcher::sinks::Lossy;
-use grep_searcher::{BinaryDetection, SearcherBuilder};
 use ignore::WalkState;
 use regex::Regex;
 
 use super::file_filter::{CompiledFileFilter, FileFilter};
 use super::file_index::workspace_walker;
+use super::file_searcher::FileSearcher;
 use super::relative_label;
 use crate::editor::find::SearchQuery;
+use crate::editor::text_decoding::Decoding;
 
 const MAX_RESULTS: usize = 10_000;
 const MAX_PREVIEW_CHARS: usize = 250;
@@ -41,6 +42,31 @@ enum SearchMessage {
     Finished { hit_limit: bool },
 }
 
+/// What to look for, and in which files.
+struct Criteria {
+    matcher: RegexMatcher,
+    /// Finds the match in a line that the matcher has found.
+    regex: Regex,
+    filter: CompiledFileFilter,
+    decoding: Decoding,
+}
+
+impl Criteria {
+    fn compile(query: &SearchQuery, filter: &FileFilter, decoding: Decoding) -> Result<Self, String> {
+        let invalid = "Invalid regular expression";
+        let matcher = RegexMatcherBuilder::new()
+            .case_insensitive(!query.matches_case)
+            .line_terminator(Some(b'\n'))
+            .build(&query.regex_source());
+        Ok(Self {
+            regex: query.compile().map_err(|_| invalid)?,
+            matcher: matcher.map_err(|_| invalid)?,
+            filter: filter.compile()?,
+            decoding,
+        })
+    }
+}
+
 /// Searches file contents on worker threads and hands over results as they arrive.
 #[derive(Default)]
 pub struct TextSearch {
@@ -58,21 +84,15 @@ impl TextSearch {
         root: &Path,
         query: &SearchQuery,
         filter: &FileFilter,
+        decoding: Decoding,
         wake: impl Fn() + Send + Sync + 'static,
     ) {
         self.clear();
         if query.is_empty() {
             return;
         }
-        let regex = match query.compile() {
-            Ok(regex) => regex,
-            Err(_) => {
-                self.error = Some("Invalid regular expression".to_owned());
-                return;
-            }
-        };
-        let filter = match filter.compile() {
-            Ok(filter) => filter,
+        let criteria = match Criteria::compile(query, filter, decoding) {
+            Ok(criteria) => criteria,
             Err(error) => {
                 self.error = Some(error);
                 return;
@@ -82,9 +102,9 @@ impl TextSearch {
         self.receiver = Some(receiver);
         self.is_running = true;
         let cancelled = Arc::clone(&self.cancelled);
-        let (root, query) = (root.to_path_buf(), query.clone());
+        let root = root.to_path_buf();
         thread::spawn(move || {
-            let hit_limit = search_folder(&root, &query, &regex, &filter, &cancelled, &sender, &wake);
+            let hit_limit = search_folder(&root, &criteria, &cancelled, &sender, &wake);
             let _ = sender.send(SearchMessage::Finished { hit_limit });
             wake();
         });
@@ -130,27 +150,16 @@ impl Drop for TextSearch {
 
 fn search_folder(
     root: &Path,
-    query: &SearchQuery,
-    regex: &Regex,
-    filter: &CompiledFileFilter,
+    criteria: &Criteria,
     cancelled: &AtomicBool,
     sender: &Sender<SearchMessage>,
     wake: &(dyn Fn() + Sync),
 ) -> bool {
-    let Ok(matcher) = RegexMatcherBuilder::new()
-        .case_insensitive(!query.matches_case)
-        .line_terminator(Some(b'\n'))
-        .build(&query.regex_source())
-    else {
-        return false;
-    };
+    let Criteria { matcher, regex, filter, decoding } = criteria;
     let found = AtomicUsize::new(0);
     workspace_walker(root).build_parallel().run(|| {
-        let mut searcher = SearcherBuilder::new()
-            .binary_detection(BinaryDetection::quit(0))
-            .line_number(true)
-            .build();
-        let (matcher, found) = (&matcher, &found);
+        let mut searcher = FileSearcher::new(*decoding);
+        let found = &found;
         Box::new(move |entry| {
             if cancelled.load(Ordering::Relaxed) || found.load(Ordering::Relaxed) >= MAX_RESULTS {
                 return WalkState::Quit;
@@ -173,7 +182,7 @@ fn search_folder(
                 lines.extend(describe_line(regex, number as usize - 1, text));
                 Ok(!cancelled.load(Ordering::Relaxed) && lines.len() < MAX_RESULTS)
             });
-            let _ = searcher.search_path(matcher, entry.path(), sink);
+            let _ = searcher.search(matcher, entry.path(), sink);
             if !lines.is_empty() {
                 found.fetch_add(lines.len(), Ordering::Relaxed);
                 let _ = sender.send(SearchMessage::File(FileMatches {
@@ -214,6 +223,10 @@ mod tests {
     use std::fs;
     use std::time::Duration;
 
+    use crate::editor::text_encoding::TextEncoding;
+
+    const DECODING: Decoding = Decoding::Detected { fallback: TextEncoding::WESTERN };
+
     fn search(root: &Path, query: &SearchQuery) -> TextSearch {
         search_filtered(root, query, &FileFilter::default())
     }
@@ -226,7 +239,7 @@ mod tests {
 
     fn start_and_finish(search: &mut TextSearch, root: &Path, query: &SearchQuery, filter: &FileFilter) {
         let (sender, wakes) = unbounded();
-        search.start(root, query, filter, move || {
+        search.start(root, query, filter, DECODING, move || {
             let _ = sender.send(());
         });
         while search.is_running {
@@ -279,7 +292,7 @@ mod tests {
         }
         fs::write(folder.path().join("new.txt"), "new").unwrap();
         let mut search = TextSearch::default();
-        search.start(folder.path(), &query("old"), &FileFilter::default(), || {});
+        search.start(folder.path(), &query("old"), &FileFilter::default(), DECODING, || {});
         start_and_finish(&mut search, folder.path(), &query("new"), &FileFilter::default());
         assert_eq!(labels(&search), ["new.txt"]);
     }
@@ -312,6 +325,36 @@ mod tests {
                 preview_match: 2..8
             }]
         );
+    }
+
+    #[test]
+    fn letters_are_found_in_every_encoding_at_the_position_that_the_editor_shows() {
+        let folder = tempfile::tempdir().unwrap();
+        let text = "one\r\n  \u{e9}\u{e9} caf\u{e9}\r\n";
+        let utf16 = TextEncoding::Utf16Le.encode(text).unwrap();
+        let files = [
+            ("marked.txt", [TextEncoding::Utf16Le.mark(), utf16.as_ref()].concat()),
+            ("unmarked.txt", utf16.to_vec()),
+            ("utf8.txt", text.as_bytes().to_vec()),
+            ("western.txt", TextEncoding::WESTERN.encode(text).unwrap().into_owned()),
+        ];
+        for (name, content) in &files {
+            fs::write(folder.path().join(name), content).unwrap();
+        }
+        let found = search(folder.path(), &query("CAF\u{c9}"));
+        assert_eq!(labels(&found), files.map(|(name, _)| name));
+        for file in &found.results {
+            let [line] = file.lines.as_slice() else { panic!("{file:?}") };
+            assert_eq!((line.line, line.columns.clone()), (1, 5..9), "{}", file.label);
+            assert_eq!(line.preview, "\u{e9}\u{e9} caf\u{e9}");
+        }
+    }
+
+    #[test]
+    fn files_that_are_not_valid_are_still_searched() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(folder.path().join("a.txt"), b"\xEF\xBB\xBFneedle \xE9").unwrap();
+        assert_eq!(labels(&search(folder.path(), &query("needle"))), ["a.txt"]);
     }
 
     #[test]

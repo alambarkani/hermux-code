@@ -4,8 +4,8 @@ use eframe::egui::ViewportCommand;
 
 use super::HermuxApp;
 use super::action::{Action, AfterQuitting};
-use super::shortcut_recording::ShortcutRecording;
 use super::encoding_handler::SaveTrigger;
+use super::shortcut_recording::ShortcutRecording;
 use crate::editor::editing::Indentation;
 use crate::editor::highlighter::find_syntax;
 use crate::editor::text_file::{LineEnding, modified_time};

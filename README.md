@@ -57,7 +57,7 @@ Click the encoding in the status bar to read the file again in another one, or t
 
 Text never gets lost silently: files with bytes that do not fit their encoding only open if you pick one, and saving them asks first. Characters that an encoding cannot store are not replaced. The file stays as it is, and you can save it as UTF-8 instead.
 
-Search in files finds letters beyond plain ASCII only in UTF-8, and in UTF-16 with a byte order mark.
+Search in files recognizes encodings in the same way, but does not know which ones you have picked for single files.
 
 ## Folder trust
 

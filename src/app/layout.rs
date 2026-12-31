@@ -10,6 +10,7 @@ use super::command::Command;
 use super::editor_groups::{EditorGroup, Tab, TabContent};
 use super::keymap::Keymap;
 use crate::docking::{Axis, DockPanel, Edge};
+use crate::editor::text_decoding::Decoding;
 use crate::git::GitRepository;
 use crate::theme::ColorTheme;
 use crate::language::problems::Severity;
@@ -181,7 +182,8 @@ impl HermuxApp {
             }
             SideView::Search => {
                 let root = self.folder.as_ref().map(|folder| folder.root.as_path());
-                self.search.show(ui, theme, root, actions);
+                let decoding = Decoding::Detected { fallback: self.settings.fallback_encoding };
+                self.search.show(ui, theme, root, decoding, actions);
             }
             SideView::SourceControl => {
                 let repository = self.folder.as_ref().map(|folder| &folder.repository);

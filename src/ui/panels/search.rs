@@ -7,6 +7,7 @@ use eframe::egui::{Align2, FocusDirection, Id, Key, Modifiers, RichText, ScrollA
 use super::{header, hint};
 use crate::app::action::{Action, Location};
 use crate::editor::find::SearchQuery;
+use crate::editor::text_decoding::Decoding;
 use crate::theme::ColorTheme;
 use crate::ui::widgets::{ListRow, TextInput, highlighted_text, icon_button, toggle_icon_button};
 use crate::ui::{fonts, icons, style};
@@ -39,17 +40,18 @@ pub struct SearchPanel {
     wants_filter_focus: bool,
     collapsed: HashSet<PathBuf>,
     /// What the results are for, once no start is planned any more.
-    requested: SearchRequest,
+    requested: Option<SearchRequest>,
     planned_start: Option<f64>,
     selected: Option<(usize, usize)>,
 }
 
 /// Everything that decides what a search finds.
-#[derive(Default, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 struct SearchRequest {
     root: Option<PathBuf>,
     query: SearchQuery,
     filter: FileFilter,
+    decoding: Decoding,
 }
 
 enum Row {
@@ -83,10 +85,11 @@ impl SearchPanel {
     }
 
     fn is_up_to_date(&self) -> bool {
-        self.planned_start.is_none() && self.requested.query == self.query && self.requested.filter == self.filter
+        let is_requested = |request: &SearchRequest| request.query == self.query && request.filter == self.filter;
+        self.planned_start.is_none() && self.requested.as_ref().is_some_and(is_requested)
     }
 
-    pub fn show(&mut self, ui: &mut Ui, theme: &ColorTheme, root: Option<&Path>, actions: &mut Vec<Action>) {
+    pub fn show(&mut self, ui: &mut Ui, theme: &ColorTheme, root: Option<&Path>, decoding: Decoding, actions: &mut Vec<Action>) {
         header(ui, theme, "Search", |ui| {
             if icon_button(ui, theme, icons::COLLAPSE_ALL, "Collapse All").clicked() {
                 self.collapsed = self.search.results.iter().map(|file| file.path.clone()).collect();
@@ -100,7 +103,7 @@ impl SearchPanel {
             }
         });
         self.show_inputs(ui, theme, actions);
-        self.start_when_ready(ui, root);
+        self.start_when_ready(ui, root, decoding);
         self.search.poll();
         self.show_summary(ui, theme, root.is_some());
         self.show_results(ui, theme, actions);
@@ -193,15 +196,16 @@ impl SearchPanel {
     }
 
     /// Waits for a short pause in typing before searching.
-    fn start_when_ready(&mut self, ui: &Ui, root: Option<&Path>) {
+    fn start_when_ready(&mut self, ui: &Ui, root: Option<&Path>, decoding: Decoding) {
         let now = ui.input(|input| input.time);
         let request = SearchRequest {
             root: root.map(Path::to_path_buf),
             query: self.query.clone(),
             filter: self.filter.clone(),
+            decoding,
         };
-        if request != self.requested {
-            self.requested = request;
+        if self.requested.as_ref() != Some(&request) {
+            self.requested = Some(request);
             let is_due = self.planned_start.is_some_and(|start| start <= now);
             if !is_due {
                 self.planned_start = Some(now + TYPING_PAUSE_SECONDS);
@@ -220,7 +224,7 @@ impl SearchPanel {
         match root {
             Some(root) => {
                 let context = ui.ctx().clone();
-                self.search.start(root, &self.query, &self.filter, move || context.request_repaint());
+                self.search.start(root, &self.query, &self.filter, decoding, move || context.request_repaint());
             }
             None => self.search.clear(),
         }
