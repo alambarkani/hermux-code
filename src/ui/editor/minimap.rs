@@ -48,7 +48,7 @@ pub fn show(
         first_line,
         line_count: fitting_lines.min(line_count - first_line),
         text_revision: buffer.document.revision(),
-        color_revision: buffer.highlighter.revision(),
+        color_revision: buffer.color_revision(),
         is_dark: theme.is_dark(),
     };
     if state.minimap.key != Some(key) {
@@ -91,7 +91,8 @@ fn build_mesh(buffer: &Buffer, key: CacheKey, default_color: Color32) -> Mesh {
         let line = key.first_line + row;
         let top = row as f32 * LINE_HEIGHT;
         let text = buffer.document.rope().line(line);
-        let mut spans = buffer.highlighter.spans(line).iter();
+        let spans = buffer.spans(line);
+        let mut spans = spans.iter();
         let mut span = spans.next();
         let (mut byte, mut column) = (0, 0);
         let mut run: Option<(usize, Color32)> = None;

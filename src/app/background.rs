@@ -42,6 +42,7 @@ impl HermuxApp {
             self.groups.focus_editor();
         }
         self.sync_settled_documents();
+        self.poll_tokens();
         self.poll_symbol_rename();
         self.poll_updates();
         self.poll_marketplace();
@@ -134,7 +135,7 @@ impl HermuxApp {
                 Some(document) => document.text(),
                 None => text_file::load(diff.path()).map(|loaded| loaded.text).unwrap_or_default(),
             };
-            diff.update(original, &current, version, &self.theme.syntax);
+            diff.update(original, &current, version, &self.theme.code);
         }
     }
 
@@ -226,11 +227,11 @@ impl HermuxApp {
             self.theme = crate::theme::ColorTheme::load(self.settings.theme);
             crate::ui::style::apply(&self.context, &self.theme);
             for buffer in self.buffers.iter_mut() {
-                buffer.highlighter.set_theme(Arc::clone(&self.theme.syntax));
+                buffer.highlighter.set_theme(Arc::clone(&self.theme.code));
             }
             for tab in self.groups.iter_mut().flat_map(|group| &mut group.tabs) {
                 if let TabContent::Diff(diff) = &mut tab.content {
-                    diff.set_theme(&self.theme.syntax);
+                    diff.set_theme(&self.theme.code);
                 }
             }
         }

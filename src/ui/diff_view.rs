@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use eframe::egui::{Align2, Color32, CornerRadius, Id, Rect, Sense, Stroke, Ui, pos2, vec2};
-use syntect::highlighting::Theme;
 
 use super::editor::{LineLayout, ScrollBar, TextMetrics};
 use super::fonts;
@@ -12,7 +11,7 @@ use crate::editor::editing::Indentation;
 use crate::editor::text_file::{FileFormat, LoadedText};
 use crate::git::line_diff::{DiffRow, side_by_side};
 use crate::settings::Settings;
-use crate::theme::ColorTheme;
+use crate::theme::{CodeTheme, ColorTheme};
 
 /// Identifies the current text of a file without comparing it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,7 +36,7 @@ pub struct DiffView {
 }
 
 impl DiffView {
-    pub fn new(path: PathBuf, theme: &Arc<Theme>, indentation: Indentation) -> Self {
+    pub fn new(path: PathBuf, theme: &Arc<CodeTheme>, indentation: Indentation) -> Self {
         let empty = || text_buffer(&path, String::new(), theme, indentation);
         Self {
             compared: None,
@@ -61,7 +60,7 @@ impl DiffView {
         format!("{} (Working Tree)", name.to_string_lossy())
     }
 
-    pub fn set_theme(&mut self, theme: &Arc<Theme>) {
+    pub fn set_theme(&mut self, theme: &Arc<CodeTheme>) {
         self.original.highlighter.set_theme(Arc::clone(theme));
         self.current.highlighter.set_theme(Arc::clone(theme));
     }
@@ -72,7 +71,7 @@ impl DiffView {
             .is_some_and(|(text, compared)| *compared == version && text == original)
     }
 
-    pub fn update(&mut self, original: &str, current: &str, version: Version, theme: &Arc<Theme>) {
+    pub fn update(&mut self, original: &str, current: &str, version: Version, theme: &Arc<CodeTheme>) {
         let indentation = self.current.indentation;
         self.original = text_buffer(&self.path, original.to_owned(), theme, indentation);
         self.current = text_buffer(&self.path, current.to_owned(), theme, indentation);
@@ -183,7 +182,7 @@ impl DiffView {
                 metrics,
                 buffer.indentation.width,
                 text,
-                buffer.highlighter.spans(*line),
+                &buffer.spans(*line),
                 theme.color("editor.foreground"),
             );
             self.widest_line = self.widest_line.max(layout.width());
@@ -199,7 +198,7 @@ enum Side {
     Current,
 }
 
-fn text_buffer(path: &Path, text: String, theme: &Arc<Theme>, indentation: Indentation) -> Buffer {
+fn text_buffer(path: &Path, text: String, theme: &Arc<CodeTheme>, indentation: Indentation) -> Buffer {
     let loaded = LoadedText {
         text,
         format: FileFormat::default(),

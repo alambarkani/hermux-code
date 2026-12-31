@@ -1,13 +1,13 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use syntect::highlighting::Theme;
 
 use crate::editor::buffer::{Buffer, BufferId};
 use crate::editor::document::Document;
 use crate::editor::editing::Indentation;
 use crate::editor::text_file::{self, LoadError};
 use crate::settings::Settings;
+use crate::theme::CodeTheme;
 use crate::workspace::is_same_path;
 
 /// All open buffers. A buffer can be shown in several tabs.
@@ -41,7 +41,7 @@ impl BufferStore {
             .map(|buffer| buffer.id)
     }
 
-    pub fn open(&mut self, path: &Path, theme: &Arc<Theme>, settings: &Settings) -> Result<BufferId, LoadError> {
+    pub fn open(&mut self, path: &Path, theme: &Arc<CodeTheme>, settings: &Settings) -> Result<BufferId, LoadError> {
         if let Some(id) = self.find(path) {
             return Ok(id);
         }
@@ -56,7 +56,7 @@ impl BufferStore {
     }
 
     /// Adds an empty document with the lowest free number in its name.
-    pub fn open_untitled(&mut self, theme: &Arc<Theme>, settings: &Settings) -> BufferId {
+    pub fn open_untitled(&mut self, theme: &Arc<CodeTheme>, settings: &Settings) -> BufferId {
         let is_used = |number: usize| {
             let title = Document::untitled(number).title();
             self.buffers.iter().any(|buffer| buffer.document.title() == title)
@@ -65,7 +65,7 @@ impl BufferStore {
         self.add(Document::untitled(number), theme, settings.indentation())
     }
 
-    fn add(&mut self, document: Document, theme: &Arc<Theme>, indentation: Indentation) -> BufferId {
+    fn add(&mut self, document: Document, theme: &Arc<CodeTheme>, indentation: Indentation) -> BufferId {
         self.last_id += 1;
         self.buffers
             .push(Buffer::new(self.last_id, document, Arc::clone(theme), indentation));

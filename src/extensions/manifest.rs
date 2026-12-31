@@ -12,6 +12,7 @@ use super::settings::SettingDefinition;
 use super::{Extension, is_link};
 use crate::editor::highlighter::syntax_names;
 use crate::language::lsp::ServerConfig;
+use crate::language::tokens::TokenKind;
 
 #[derive(Deserialize)]
 struct Manifest {
@@ -35,6 +36,9 @@ struct ServerManifest {
     arguments: Vec<String>,
     /// From the names in the language picker to the identifiers that the server knows.
     languages: HashMap<String, String>,
+    /// From the names that the server has for its token types to those of the editor.
+    #[serde(default)]
+    token_kinds: HashMap<String, TokenKind>,
     #[serde(default)]
     initialization_options: Value,
     #[serde(default)]
@@ -75,6 +79,7 @@ pub fn load(path: &Path) -> Result<Extension> {
             command: server.command,
             arguments: server.arguments,
             languages: server.languages,
+            token_kinds: server.token_kinds,
             initialization_options: server.initialization_options,
             settings: server.settings,
             extension_folder: folder.to_path_buf(),

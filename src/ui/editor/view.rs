@@ -202,7 +202,7 @@ fn layout_line(ui: &Ui, buffer: &Buffer, metrics: TextMetrics, line: usize, them
         metrics,
         buffer.indentation.width,
         &buffer.document.line_text(line),
-        buffer.highlighter.spans(line),
+        &buffer.spans(line),
         theme.color("editor.foreground"),
     )
 }

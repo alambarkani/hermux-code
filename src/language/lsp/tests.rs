@@ -110,6 +110,7 @@ fn config(folder: &Path) -> ServerConfig {
         command: "fake".to_owned(),
         arguments: Vec::new(),
         languages: HashMap::from([("Rust".to_owned(), "rust".to_owned())]),
+        token_kinds: HashMap::from([("magic".to_owned(), TokenKind::Macro)]),
         initialization_options: json!({"fast": true}),
         settings: json!({"fake": {"level": 3}}),
         extension_folder: folder.to_path_buf(),
@@ -229,4 +230,42 @@ fn a_missing_program_is_only_tried_again_for_a_rename() {
     }
     assert_eq!(answer_of(&fixture.rename("a.rs", 0)).unwrap_err(), "not installed");
     assert_eq!(attempts.load(Ordering::SeqCst), 2);
+}
+
+#[test]
+fn tokens_are_sent_after_changes_but_not_while_the_project_loads() {
+    let fixture = Fixture::new();
+    let (sender, arrived) = unbounded();
+    fixture.server.send_tokens_to(Arc::new(move |tokens| sender.send(tokens).unwrap()));
+    fixture.server.update_documents(vec![fixture.open("a.rs", "one two")]);
+    let mut peer = fixture.peer();
+    let legend = json!({"tokenTypes": ["function", "magic"], "tokenModifiers": []});
+    let initialize = peer.initialize(json!({"semanticTokensProvider": {"full": {"delta": true}, "legend": legend}}));
+    assert_eq!(initialize["params"]["capabilities"]["textDocument"]["semanticTokens"]["requests"]["full"], true);
+    peer.expect("textDocument/didOpen");
+    let status = |quiescent: bool| {
+        json!({"jsonrpc": "2.0", "method": "experimental/serverStatus", "params": {"quiescent": quiescent}})
+    };
+    let one_token = |kind: usize| json!({"data": [0, 4, 3, kind, 0]});
+
+    let guess = peer.expect("textDocument/semanticTokens/full");
+    peer.send(status(false));
+    peer.answer(&guess, one_token(0));
+    peer.send(status(true));
+    let request = peer.expect("textDocument/semanticTokens/full");
+    peer.answer(&request, one_token(1));
+    let tokens = arrived.recv_timeout(TIMEOUT).unwrap();
+    assert_eq!(tokens.path, fixture.folder.path().join("a.rs"));
+    assert_eq!((tokens.lines[0][0].range.clone(), tokens.lines[0][0].kind), (4..7, TokenKind::Macro));
+
+    fixture.server.update_documents(vec![fixture.open("a.rs", "new two")]);
+    peer.expect("textDocument/didChange");
+    let request = peer.expect("textDocument/semanticTokens/full");
+    peer.answer(&request, one_token(0));
+    let tokens = arrived.recv_timeout(TIMEOUT).unwrap();
+    assert_eq!((tokens.text.to_string().as_str(), tokens.lines[0][0].kind), ("new two", TokenKind::Function));
+
+    peer.send(json!({"jsonrpc": "2.0", "id": 5, "method": "workspace/semanticTokens/refresh"}));
+    assert_eq!(peer.receive()["result"], Value::Null);
+    peer.expect("textDocument/semanticTokens/full");
 }

@@ -5,6 +5,8 @@ use serde_json::Value;
 
 use super::HermuxApp;
 use super::action::Action;
+use super::code_tokens::TokenInbox;
+use crate::editor::buffer::Buffer;
 use crate::extensions::background_program::BackgroundPrograms;
 use crate::extensions::{has_extension, load_extensions};
 use crate::extensions::marketplace::MarketplaceEvent;
@@ -181,6 +183,8 @@ impl HermuxApp {
     fn stop_language_servers(&mut self) {
         self.language_servers = LanguageServers::default();
         self.document_sync.reset();
+        self.token_inbox = None;
+        self.buffers.iter_mut().for_each(Buffer::clear_tokens);
         self.symbol_rename = None;
     }
 
@@ -192,7 +196,10 @@ impl HermuxApp {
         for config in self.extensions.extensions.iter().flat_map(|extension| extension.configured_servers(&self.extension_settings)) {
             servers.register(Arc::new(LspServer::new(config, root.clone())));
         }
+        let (receiver, inbox) = TokenInbox::new(&self.context);
+        servers.send_tokens_to(&receiver);
         self.stop_language_servers();
+        self.token_inbox = Some(inbox);
         self.language_servers = servers;
     }
 }

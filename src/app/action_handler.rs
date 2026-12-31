@@ -78,7 +78,7 @@ impl HermuxApp {
                 ..self.settings.clone()
             }),
             Action::SetLanguage(name) => {
-                let theme = Arc::clone(&self.theme.syntax);
+                let theme = Arc::clone(&self.theme.code);
                 if let Some(buffer) = self.active_buffer_id().and_then(|id| self.buffers.get_mut(id)) {
                     buffer.set_syntax(find_syntax(name), theme);
                 }

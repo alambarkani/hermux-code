@@ -4,6 +4,7 @@ mod documents;
 mod edits;
 mod messages;
 mod positions;
+mod semantic_tokens;
 #[cfg(test)]
 mod tests;
 mod worker;
@@ -16,6 +17,7 @@ use crossbeam_channel::{Sender, unbounded};
 use serde_json::Value;
 
 use super::rename::{RenameReply, RenameRequest};
+use super::tokens::{TokenKind, TokenReceiver};
 use super::{LanguageServer, OpenDocument};
 use crate::process::launcher::{Launch, launch_program};
 use worker::{Event, Worker};
@@ -28,6 +30,8 @@ pub struct ServerConfig {
     pub arguments: Vec<String>,
     /// From the names in the language picker to the identifiers of the protocol.
     pub languages: HashMap<String, String>,
+    /// What the names mean by which this server calls its token types, beyond the standard ones.
+    pub token_kinds: HashMap<String, TokenKind>,
     pub initialization_options: Value,
     pub settings: Value,
     pub extension_folder: PathBuf,
@@ -83,5 +87,9 @@ impl LanguageServer for LspServer {
 
     fn rename(&self, request: RenameRequest, reply: RenameReply) {
         self.send(Event::Rename(request, reply));
+    }
+
+    fn send_tokens_to(&self, receiver: TokenReceiver) {
+        self.send(Event::SendTokensTo(receiver));
     }
 }

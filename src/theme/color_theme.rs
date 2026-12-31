@@ -3,9 +3,10 @@ use std::sync::Arc;
 
 use eframe::egui::Color32;
 use serde::{Deserialize, Serialize};
-use syntect::highlighting::Theme as SyntaxTheme;
 
+use super::code_theme::CodeTheme;
 use super::syntax_theme::{TokenColorRule, build_syntax_theme};
+use crate::language::tokens::TokenKind;
 
 const HERMUX_DARK: &str = include_str!("../../assets/themes/hermux-dark.json");
 const HERMUX_LIGHT: &str = include_str!("../../assets/themes/hermux-light.json");
@@ -36,13 +37,15 @@ struct ThemeFile {
     colors: HashMap<String, String>,
     #[serde(rename = "tokenColors")]
     token_colors: Vec<TokenColorRule>,
+    #[serde(rename = "semanticTokenColors")]
+    kind_colors: HashMap<TokenKind, String>,
 }
 
 /// Interface and syntax colours, addressed by their VS Code names such as `editor.background`.
 pub struct ColorTheme {
     pub kind: ThemeKind,
     colors: HashMap<String, Color32>,
-    pub syntax: Arc<SyntaxTheme>,
+    pub code: Arc<CodeTheme>,
 }
 
 impl ColorTheme {
@@ -57,10 +60,15 @@ impl ColorTheme {
             .into_iter()
             .filter_map(|(name, value)| Some((name, parse_hex_color(&value)?)))
             .collect();
-        let foreground = colors["editor.foreground"];
+        let kind_colors = file
+            .kind_colors
+            .into_iter()
+            .filter_map(|(kind, value)| Some((kind, parse_hex_color(&value)?)))
+            .collect();
+        let syntax = build_syntax_theme(&file.token_colors, colors["editor.foreground"]);
         Self {
             kind,
-            syntax: Arc::new(build_syntax_theme(&file.token_colors, foreground)),
+            code: Arc::new(CodeTheme::new(syntax, kind_colors)),
             colors,
         }
     }
@@ -114,6 +122,14 @@ mod tests {
             Some(Color32::from_rgba_unmultiplied(242, 169, 0, 128))
         );
         assert_eq!(parse_hex_color("red"), None);
+    }
+
+    #[test]
+    fn both_themes_color_every_kind_of_token() {
+        for theme in ThemeKind::ALL.map(ColorTheme::load) {
+            let missing: Vec<_> = TokenKind::all().filter(|kind| theme.code.kind_color(*kind).is_none()).collect();
+            assert_eq!(missing, [], "{}", theme.kind.label());
+        }
     }
 
     /// Every colour name used in the source has to exist, or it silently shows as plain text colour.

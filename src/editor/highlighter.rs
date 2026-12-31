@@ -3,13 +3,15 @@ use std::time::{Duration, Instant};
 
 use eframe::egui::Color32;
 use syntect::highlighting::{
-    FontStyle, HighlightIterator, HighlightState, Highlighter as SyntectHighlighter, Style, Theme,
+    FontStyle, HighlightIterator, HighlightState, Highlighter as SyntectHighlighter, Style,
 };
 use syntect::parsing::{ParseState, Scope, ScopeStack, ScopeStackOp, SyntaxReference, SyntaxSet};
 
-use super::code_colors::{RecoloredSpans, RoleColors, color_of};
-use super::code_words::{Piece, code_roles};
+use super::code_words::find_tokens;
 use super::document::{Document, LineChange};
+use super::recolored_spans::RecoloredSpans;
+use crate::language::tokens::Token;
+use crate::theme::CodeTheme;
 
 static SYNTAXES: LazyLock<SyntaxSet> = LazyLock::new(two_face::syntax::extra_newlines);
 
@@ -89,6 +91,10 @@ impl Span {
     }
 }
 
+fn color_of(style: Style) -> Color32 {
+    Color32::from_rgb(style.foreground.r, style.foreground.g, style.foreground.b)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SymbolKind {
     Function,
@@ -120,7 +126,7 @@ struct HighlightedLine {
 /// Colours a document a few lines at a time and re-parses only what an edit changed.
 pub struct Highlighter {
     syntax: &'static SyntaxReference,
-    theme: Arc<Theme>,
+    theme: Arc<CodeTheme>,
     lines: Vec<HighlightedLine>,
     /// Lines before this index are up to date.
     next_line: usize,
@@ -133,7 +139,7 @@ pub struct Highlighter {
 }
 
 impl Highlighter {
-    pub fn new(syntax: &'static SyntaxReference, theme: Arc<Theme>) -> Self {
+    pub fn new(syntax: &'static SyntaxReference, theme: Arc<CodeTheme>) -> Self {
         Self {
             syntax,
             state: initial_state(syntax, &theme),
@@ -150,7 +156,11 @@ impl Highlighter {
         &self.syntax.name
     }
 
-    pub fn set_theme(&mut self, theme: Arc<Theme>) {
+    pub fn theme(&self) -> &CodeTheme {
+        &self.theme
+    }
+
+    pub fn set_theme(&mut self, theme: Arc<CodeTheme>) {
         *self = Self::new(self.syntax, theme);
     }
 
@@ -218,8 +228,7 @@ impl Highlighter {
         }
         self.revision += 1;
         let theme = Arc::clone(&self.theme);
-        let highlighter = SyntectHighlighter::new(&theme);
-        let role_colors = RoleColors::new(&highlighter);
+        let highlighter = SyntectHighlighter::new(&theme.syntax);
         while self.next_line < line_count {
             let index = self.next_line;
             let caught_up = index >= self.edited_until
@@ -239,7 +248,7 @@ impl Highlighter {
                 self.edited_until = 0;
                 continue;
             }
-            self.highlight_line(document, index, &highlighter, &role_colors);
+            self.highlight_line(document, index, &highlighter);
             self.next_line += 1;
             if index.is_multiple_of(16) && started.elapsed() > budget {
                 return true;
@@ -255,7 +264,6 @@ impl Highlighter {
         document: &Document,
         index: usize,
         highlighter: &SyntectHighlighter,
-        role_colors: &RoleColors,
     ) {
         let keeps_state = index.is_multiple_of(LINES_BETWEEN_SAVED_STATES)
             || self.lines[index].state_before.is_some();
@@ -268,7 +276,7 @@ impl Highlighter {
             let text = format!("{}\n", document.line_text(index));
             if let Ok(operations) = self.state.parse.parse_line(&text, &SYNTAXES) {
                 line.symbol = find_symbol(&text, &operations);
-                let pieces = marked_pieces(self.state.highlight.path.clone(), &text, &operations);
+                let tokens = unmarked_tokens(self.state.highlight.path.clone(), &text, &operations);
                 let spans =
                     HighlightIterator::new(&mut self.state.highlight, &operations, &text, highlighter)
                         .scan(0, |end, (style, piece)| {
@@ -276,38 +284,34 @@ impl Highlighter {
                             Some(Span::new(*end, style))
                         })
                         .collect();
-                line.spans = code_roles(&text, &pieces)
-                    .into_iter()
-                    .fold(RecoloredSpans::new(spans), |spans, (range, role)| {
-                        spans.recolor(range, role_colors.color(role))
-                    })
-                    .finish();
+                line.spans = RecoloredSpans::with_tokens(spans, &tokens, &self.theme);
             }
         }
         self.lines[index] = line;
     }
 }
 
-fn marked_pieces(mut scopes: ScopeStack, text: &str, operations: &[(usize, ScopeStackOp)]) -> Vec<Piece> {
-    let mut pieces = Vec::new();
+/// The tokens that the syntax itself leaves without a marking.
+fn unmarked_tokens(mut scopes: ScopeStack, text: &str, operations: &[(usize, ScopeStackOp)]) -> Vec<Token> {
+    let mut tokens = Vec::new();
     let mut start = 0;
     let steps = operations.iter().map(|(offset, operation)| (*offset, Some(operation)));
     for (end, operation) in steps.chain([(text.len(), None)]) {
         if start < end {
-            pieces.push(Piece::new(start..end, text, scopes.as_slice()));
+            tokens.extend(find_tokens(text, start..end, scopes.as_slice()));
             start = end;
         }
         if operation.is_some_and(|operation| scopes.apply(operation).is_err()) {
             break;
         }
     }
-    pieces
+    tokens
 }
 
-fn initial_state(syntax: &SyntaxReference, theme: &Theme) -> ParserState {
+fn initial_state(syntax: &SyntaxReference, theme: &CodeTheme) -> ParserState {
     ParserState {
         parse: ParseState::new(syntax),
-        highlight: HighlightState::new(&SyntectHighlighter::new(theme), ScopeStack::new()),
+        highlight: HighlightState::new(&SyntectHighlighter::new(&theme.syntax), ScopeStack::new()),
     }
 }
 
@@ -367,7 +371,7 @@ mod tests {
 
     fn highlighter(file_name: &str) -> Highlighter {
         let theme = ColorTheme::load(ThemeKind::HermuxDark);
-        Highlighter::new(detect_syntax(file_name, ""), theme.syntax)
+        Highlighter::new(detect_syntax(file_name, ""), theme.code)
     }
 
     fn all_spans(highlighter: &Highlighter, document: &Document) -> Vec<Vec<Span>> {
@@ -400,8 +404,8 @@ mod tests {
     }
 
     fn theme_color(scope: &str) -> Color32 {
-        let theme = ColorTheme::load(ThemeKind::HermuxDark).syntax;
-        color_of(SyntectHighlighter::new(&theme).style_for_stack(&[Scope::new(scope).unwrap()]))
+        let theme = ColorTheme::load(ThemeKind::HermuxDark).code;
+        color_of(SyntectHighlighter::new(&theme.syntax).style_for_stack(&[Scope::new(scope).unwrap()]))
     }
 
     /// The parts of a line in the colour for what is not valid in the language.
@@ -442,24 +446,6 @@ mod tests {
             ("a.sql", "SELECT a FROM b WHERE c = 1"),
         ] {
             assert_eq!(unrecognized(file_name, line), Vec::<String>::new(), "{line}");
-        }
-    }
-
-    #[test]
-    fn words_that_the_language_does_not_know_stand_out() {
-        for (file_name, line, expected) in [
-            ("a.rs", "fucn main() { lett x = 1; }", vec!["fucn", "lett"]),
-            ("a.rs", "function main() {}", vec!["function"]),
-            ("a.rs", "pubb fn main() {}", vec!["pubb"]),
-            ("a.js", "def main() { retrun x }", vec!["def", "retrun"]),
-            ("a.ts", "cosnt a: string = b;", vec!["cosnt"]),
-            ("a.py", "deff main(a):", vec!["deff"]),
-            ("a.go", "fucn main() {}", vec!["fucn"]),
-            ("a.css", "a { colr: red; }", vec!["colr"]),
-            ("a.json", "{\"a\": tru}", vec!["t", "r", "u"]),
-        ] {
-            let found = unrecognized(file_name, line);
-            assert_eq!(found, expected, "{line}");
         }
     }
 

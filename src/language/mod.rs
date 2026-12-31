@@ -2,6 +2,7 @@
 
 pub mod lsp;
 pub mod rename;
+pub mod tokens;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -9,6 +10,7 @@ use std::sync::Arc;
 use ropey::Rope;
 
 use rename::{RenameReply, RenameRequest};
+use tokens::TokenReceiver;
 
 /// The text of an open file, which may have unsaved changes.
 #[derive(Clone, Debug)]
@@ -33,6 +35,10 @@ pub trait LanguageServer: Send + Sync {
 
     /// Always follows an update with the current documents.
     fn rename(&self, request: RenameRequest, reply: RenameReply);
+
+    /// Servers that can tell what the words in the open documents are do so from now on, for all
+    /// of them and again after every change.
+    fn send_tokens_to(&self, _receiver: TokenReceiver) {}
 }
 
 #[derive(Default)]
@@ -60,6 +66,12 @@ impl LanguageServers {
         }
         for (server, documents) in self.servers.iter().zip(groups) {
             server.update_documents(documents);
+        }
+    }
+
+    pub fn send_tokens_to(&self, receiver: &TokenReceiver) {
+        for server in &self.servers {
+            server.send_tokens_to(Arc::clone(receiver));
         }
     }
 

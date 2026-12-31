@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::thread;
 
 use crossbeam_channel::{Receiver, Sender};
+use ropey::Rope;
 use serde_json::{Value, json};
 
 use super::ServerConfig;
@@ -11,8 +12,10 @@ use super::documents::{SyncedDocuments, uri_of};
 use super::edits::read_workspace_edit;
 use super::messages::{read_message, write_message};
 use super::positions::PositionConverter;
+use super::semantic_tokens::{self, TokenLegend};
 use crate::language::OpenDocument;
 use crate::language::rename::{RenameReply, RenameRequest};
+use crate::language::tokens::{DocumentTokens, TokenReceiver};
 use crate::process::launcher::{Launch, RunningProcess};
 
 const METHOD_NOT_FOUND: i64 = -32601;
@@ -23,6 +26,7 @@ pub enum Event {
     Documents(Vec<OpenDocument>),
     FilesChanged(Vec<PathBuf>),
     Rename(RenameRequest, RenameReply),
+    SendTokensTo(TokenReceiver),
     FromServer(ConnectionId, ServerEvent),
     Stop,
 }
@@ -43,6 +47,7 @@ pub struct Worker {
     launch: Launch,
     events: Sender<Event>,
     documents: Vec<OpenDocument>,
+    token_receiver: Option<TokenReceiver>,
     connection: Option<Connection>,
     last_connection: ConnectionId,
     /// Keeps a broken server from being started again with every key press.
@@ -59,12 +64,17 @@ struct Connection {
     waiting: Vec<(RenameRequest, RenameReply)>,
     is_ready: bool,
     can_rename: bool,
+    /// Only for servers that classify tokens.
+    token_legend: Option<TokenLegend>,
+    /// Some servers tell when they are still loading a project and can only guess.
+    is_loading_project: bool,
     documents: SyncedDocuments,
 }
 
 enum PendingAnswer {
     Initialize,
     Rename(RenameReply),
+    Tokens { path: PathBuf, text: Rope },
 }
 
 impl Worker {
@@ -75,6 +85,7 @@ impl Worker {
             launch,
             events,
             documents: Vec::new(),
+            token_receiver: None,
             connection: None,
             last_connection: 0,
             has_failed: false,
@@ -87,6 +98,10 @@ impl Worker {
                 Event::Documents(documents) => self.update_documents(documents),
                 Event::FilesChanged(paths) => self.report_changed_files(&paths),
                 Event::Rename(request, reply) => self.rename(request, reply),
+                Event::SendTokensTo(receiver) => {
+                    self.token_receiver = Some(receiver);
+                    self.request_tokens();
+                }
                 Event::FromServer(connection, _) if connection != self.last_connection => {}
                 Event::FromServer(_, ServerEvent::Message(message)) => self.handle_message(message),
                 Event::FromServer(_, ServerEvent::Disconnected) => self.handle_disconnect(),
@@ -112,6 +127,16 @@ impl Worker {
             for notification in connection.documents.update(&self.documents, &self.config.languages) {
                 connection.notify(notification.method, notification.parameters);
             }
+        }
+        self.request_tokens();
+    }
+
+    /// Asks about all documents, because a change in one can give names in others a new meaning.
+    fn request_tokens(&mut self) {
+        if self.token_receiver.is_some()
+            && let Some(connection) = &mut self.connection
+        {
+            connection.request_tokens();
         }
     }
 
@@ -158,6 +183,8 @@ impl Worker {
             waiting: Vec::new(),
             is_ready: false,
             can_rename: false,
+            token_legend: None,
+            is_loading_project: false,
             documents: SyncedDocuments::default(),
         };
         connection.request("initialize", self.initialize_parameters(), PendingAnswer::Initialize);
@@ -177,8 +204,14 @@ impl Worker {
                     "configuration": true,
                     "workspaceFolders": true,
                     "workspaceEdit": {"documentChanges": true},
+                    "semanticTokens": {"refreshSupport": true},
                 },
-                "textDocument": {"synchronization": {}, "rename": {}},
+                "textDocument": {
+                    "synchronization": {},
+                    "rename": {},
+                    "semanticTokens": semantic_tokens::client_capabilities(),
+                },
+                "experimental": {"serverStatusNotification": true},
             },
         });
         if !self.config.initialization_options.is_null() {
@@ -200,7 +233,9 @@ impl Worker {
         let id = message.get("id").filter(|id| !id.is_null()).cloned();
         match (method, id) {
             (Some(method), Some(id)) => self.answer_request(&method, &id, &message["params"]),
-            // Nothing that servers tell on their own is shown yet.
+            (Some(method), None) if method == "experimental/serverStatus" => {
+                self.follow_loading(&message["params"]);
+            }
             (Some(_), None) => {}
             (None, id) => {
                 let pending = id
@@ -217,9 +252,31 @@ impl Worker {
                             reply.send(result.and_then(|edit| read_workspace_edit(edit, &connection.documents)));
                         }
                     }
+                    Some(PendingAnswer::Tokens { path, text }) => {
+                        // A failure is no loss, because the next change asks again.
+                        if let Ok(answer) = result {
+                            self.deliver_tokens(path, text, &answer);
+                        }
+                    }
                     None => {}
                 }
             }
+        }
+    }
+
+    fn follow_loading(&mut self, status: &Value) {
+        if let Some(connection) = &mut self.connection {
+            connection.is_loading_project = status["quiescent"] == Value::Bool(false);
+        }
+        self.request_tokens();
+    }
+
+    fn deliver_tokens(&self, path: PathBuf, text: Rope, answer: &Value) {
+        if let Some(connection) = self.connection.as_ref().filter(|connection| !connection.is_loading_project)
+            && let (Some(legend), Some(receive)) = (&connection.token_legend, &self.token_receiver)
+        {
+            let lines = legend.decode(answer, &text);
+            receive(DocumentTokens { path, text, lines });
         }
     }
 
@@ -236,6 +293,7 @@ impl Worker {
         };
         let rename_provider = &answer["capabilities"]["renameProvider"];
         connection.can_rename = rename_provider.is_object() || rename_provider == &Value::Bool(true);
+        connection.token_legend = TokenLegend::read(&answer["capabilities"], &self.config.token_kinds);
         connection.is_ready = true;
         connection.notify("initialized", json!({}));
         if !self.config.settings.is_null() {
@@ -262,7 +320,8 @@ impl Worker {
             "client/registerCapability"
             | "client/unregisterCapability"
             | "window/showMessageRequest"
-            | "window/workDoneProgress/create" => Some(Value::Null),
+            | "window/workDoneProgress/create"
+            | "workspace/semanticTokens/refresh" => Some(Value::Null),
             _ => None,
         };
         let answer = match result {
@@ -275,6 +334,9 @@ impl Worker {
         };
         if let Some(connection) = &mut self.connection {
             connection.write(&answer);
+        }
+        if method == "workspace/semanticTokens/refresh" {
+            self.request_tokens();
         }
     }
 
@@ -296,7 +358,7 @@ impl Worker {
         self.has_failed = true;
         let pending = connection.pending.drain().filter_map(|(_, pending)| match pending {
             PendingAnswer::Rename(reply) => Some(reply),
-            PendingAnswer::Initialize => None,
+            PendingAnswer::Initialize | PendingAnswer::Tokens { .. } => None,
         });
         let waiting = connection.waiting.drain(..).map(|(_, reply)| reply);
         for reply in pending.chain(waiting) {
@@ -330,6 +392,20 @@ impl Connection {
             "newName": request.new_name,
         });
         self.request("textDocument/rename", parameters, PendingAnswer::Rename(reply));
+    }
+
+    fn request_tokens(&mut self) {
+        if !self.is_ready || self.is_loading_project || self.token_legend.is_none() {
+            return;
+        }
+        let documents: Vec<_> = self
+            .documents
+            .iter()
+            .map(|(path, uri, text)| (json!({"textDocument": {"uri": uri}}), path.to_path_buf(), text.clone()))
+            .collect();
+        for (parameters, path, text) in documents {
+            self.request("textDocument/semanticTokens/full", parameters, PendingAnswer::Tokens { path, text });
+        }
     }
 
     fn request(&mut self, method: &str, parameters: Value, pending: PendingAnswer) {

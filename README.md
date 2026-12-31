@@ -22,7 +22,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - Explorer that creates, renames and deletes files (into the Recycle Bin) and follows changes on disk
 - Quick open (`Ctrl+P`), command palette (`Ctrl+Shift+P`), symbols (`Ctrl+Shift+O`), search and replace in files
 - Git: changes, staging, commits, branches, pull, push, change markers and side-by-side comparison
-- [Extensions](docs/extensions.md) that connect language servers, used to rename symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
+- [Extensions](docs/extensions.md) that connect language servers, used to color code by its meaning and to rename symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
 
 It has no debugger, notebooks or autocomplete, and comes without any language servers.
@@ -54,4 +54,4 @@ Panels never change the application directly. They record an `Action`, which `He
 cargo test
 ```
 
-The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames with a real language server.
+The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames with a real language server. `cargo test rust_analyzer -- --ignored` checks the colors that rust-analyzer leads to.

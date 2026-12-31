@@ -3,8 +3,10 @@ use egui_kittest::kittest::Queryable;
 use serde_json::{Value, json};
 
 use super::driver::Driver;
+use crate::app::HermuxApp;
 use crate::app::command::Command;
 use super::renaming::{start_rename, submit};
+use crate::language::tokens::TokenKind;
 use crate::ui::activity_bar::SideView;
 
 #[test]
@@ -205,4 +207,41 @@ fn an_extension_that_was_added_meanwhile_is_not_installed_again() {
     wait_for_message(&mut driver, "This extension is already installed.");
     assert!(driver.app().dialog.is_none());
     assert!(driver.app().language_servers.for_language("Rust").is_some());
+}
+
+#[test]
+#[ignore = "needs the Rust extension next to this repository, with its rust-analyzer"]
+fn rust_analyzer_decides_on_the_colors_of_words() {
+    let mut driver = Driver::new(&[
+        ("Cargo.toml", "[package]\nname = \"shapes\"\nedition = \"2024\"\n\n[workspace]\n"),
+        ("src/main.rs", include_str!("colored_code.rs.txt")),
+    ]);
+    let extension = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hermux-extensions/rust-language");
+    let program = extension.join("bin/rust-analyzer").to_string_lossy().replace('\\', "/");
+    let manifest = std::fs::read_to_string(extension.join("extension.ron")).unwrap();
+    driver.install_extension("rust-language", &manifest.replace("bin/rust-analyzer", &program));
+    driver.open("src/main.rs");
+    let color_of = |app: &HermuxApp, line: usize, word: &str| {
+        let buffer = app.buffers.iter().next().unwrap();
+        let start = buffer.document.line_text(line).find(word).unwrap();
+        buffer.spans(line).iter().find(|span| span.end > start).map(|span| span.color)
+    };
+    let kind_color = |app: &HermuxApp, kind| app.theme.code.kind_color(kind);
+    driver.wait_until("rust-analyzer has classified the code", |app| {
+        color_of(app, 11, "unknown_name") == kind_color(app, TokenKind::Unrecognized)
+    });
+    driver.harness.render().unwrap().save("target/screenshots/semantic.png").unwrap();
+    for (line, word, kind) in [
+        (3, "size", TokenKind::Property),
+        (7, "area", TokenKind::Method),
+        (7, "self", TokenKind::Keyword),
+        (7, "by", TokenKind::Parameter),
+        (7, "u32", TokenKind::Type),
+        (10, "main", TokenKind::Function),
+        (11, "println", TokenKind::Macro),
+        (12, "lett", TokenKind::Unrecognized),
+        (13, "MAX", TokenKind::Constant),
+    ] {
+        assert_eq!(color_of(driver.app(), line, word), kind_color(driver.app(), kind), "{word}");
+    }
 }

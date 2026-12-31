@@ -46,9 +46,10 @@ impl SyncedDocuments {
         for document in current {
             let known = self.synced.iter_mut().find(|synced| is_same_path(&synced.document.path, &document.path));
             if let Some(known) = known {
-                if !is_same_text(&known.document.text, &document.text) {
+                let has_changed = !is_same_text(&known.document.text, &document.text);
+                known.document.text = document.text.clone();
+                if has_changed {
                     known.version += 1;
-                    known.document.text = document.text.clone();
                     notifications.push(did_change(known));
                 }
                 continue;
@@ -61,6 +62,13 @@ impl SyncedDocuments {
             self.synced.push(opened);
         }
         notifications
+    }
+
+    /// The path, address and text of each document.
+    pub fn iter(&self) -> impl Iterator<Item = (&Path, &Url, &Rope)> {
+        self.synced
+            .iter()
+            .map(|synced| (synced.document.path.as_path(), &synced.uri, &synced.document.text))
     }
 
     pub fn uri(&self, path: &Path) -> Option<&Url> {

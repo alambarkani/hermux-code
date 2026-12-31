@@ -2,6 +2,7 @@ pub mod action;
 mod background;
 mod buffer_store;
 pub mod command;
+mod code_tokens;
 mod command_handler;
 mod editor_groups;
 mod extension_handler;
@@ -26,6 +27,7 @@ use eframe::egui::{ColorImage, Context, IconData, TextureHandle, TextureOptions,
 
 use action::{Action, AfterQuitting};
 use buffer_store::BufferStore;
+use code_tokens::TokenInbox;
 use editor_groups::EditorGroups;
 use language_sync::DocumentSync;
 use navigation::NavigationHistory;
@@ -72,6 +74,7 @@ pub struct HermuxApp {
     language_servers: LanguageServers,
     background_programs: BackgroundPrograms,
     document_sync: DocumentSync,
+    token_inbox: Option<TokenInbox>,
     groups: EditorGroups,
     history: NavigationHistory,
     closed_files: Vec<PathBuf>,
@@ -125,6 +128,7 @@ impl HermuxApp {
             language_servers: LanguageServers::default(),
             background_programs: BackgroundPrograms::default(),
             document_sync: DocumentSync::default(),
+            token_inbox: None,
             groups: EditorGroups::default(),
             history: NavigationHistory::default(),
             closed_files: Vec::new(),

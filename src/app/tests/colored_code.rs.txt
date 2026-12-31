@@ -1,0 +1,20 @@
+use std::collections::HashMap;
+
+struct Point {
+    size: u32,
+}
+
+impl Point {
+    fn area(&self, by: u32) -> u32 { self.size * by }
+}
+
+fn main() {
+    println!("{}", unknown_name);
+    lett copy = 5;
+    let point = Point { size: MAX };
+    let map: HashMap<String, u32> = HashMap::new();
+    point.area(3);
+    point.missing(map.len());
+}
+
+const MAX: u32 = 1;

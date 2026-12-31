@@ -30,7 +30,7 @@ impl HermuxApp {
 
     pub(super) fn open_file(&mut self, path: &Path, location: Option<&Location>, is_preview: bool) {
         let path = self.resolve(path);
-        let id = match self.buffers.open(&path, &self.theme.syntax, &self.settings) {
+        let id = match self.buffers.open(&path, &self.theme.code, &self.settings) {
             Ok(id) => id,
             Err(error) => {
                 let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
@@ -191,7 +191,7 @@ impl HermuxApp {
         if let Some(other) = self.buffers.find(&path).filter(|other| *other != id) {
             self.discard_buffers(&[other]);
         }
-        let theme = Arc::clone(&self.theme.syntax);
+        let theme = Arc::clone(&self.theme.code);
         if let Some(buffer) = self.buffers.get_mut(id) {
             buffer.document.set_path(path);
             buffer.redetect_syntax(theme);
@@ -290,7 +290,7 @@ impl HermuxApp {
             }
         };
         // Open files follow, also when a folder above them was renamed.
-        let theme = Arc::clone(&self.theme.syntax);
+        let theme = Arc::clone(&self.theme.code);
         for buffer in self.buffers.iter_mut() {
             let moved = buffer
                 .document
@@ -409,7 +409,7 @@ impl HermuxApp {
     pub(super) fn open_diff(&mut self, path: &Path) {
         let path = self.resolve(path);
         let indentation = self.settings.indentation();
-        let view = crate::ui::diff_view::DiffView::new(path, &self.theme.syntax, indentation);
+        let view = crate::ui::diff_view::DiffView::new(path, &self.theme.code, indentation);
         self.groups.show_diff(view);
     }
 

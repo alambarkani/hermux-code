@@ -358,6 +358,27 @@
 		"terminal.ansiBrightCyan": "#AAE0DA",
 		"terminal.ansiBrightWhite": "#FFFFFF"
 	},
+	"semanticTokenColors": {
+		"keyword": "#FFD369",
+		"variable": "#C9B6E4",
+		"parameter": "#DEC3A0",
+		"property": "#DBA6D6",
+		"function": "#8CBBE8",
+		"method": "#A3B1F7",
+		"macro": "#F2A272",
+		"type": "#86D0C8",
+		"typeParameter": "#A8DCC0",
+		"namespace": "#A3BFB9",
+		"constant": "#EE9AB5",
+		"string": "#A9D08E",
+		"number": "#EE9AB5",
+		"comment": "#9299A5",
+		"operator": "#93A8BC",
+		"punctuation": "#93A8BC",
+		"decorator": "#F2A272",
+		"label": "#FFD369",
+		"unrecognized": "#EEEEEE"
+	},
 	"tokenColors": [
 		{
 			"name": "Variables and properties",
@@ -440,8 +461,6 @@
 			"name": "Functions",
 			"scope": [
 				"entity.other",
-				"entity.name.macro",
-				"support.macro",
 				"entity.name.function",
 				"support.function",
 				"meta.function-call.generic",
@@ -499,12 +518,41 @@
 				"support.constant",
 				"variable.other.constant.property",
 				"keyword.other.unit",
-				"string.regexp",
+				"string.regexp"
+			],
+			"settings": {
+				"foreground": "#EE9AB5"
+			}
+		},
+		{
+			"name": "Parameters",
+			"scope": [
+				"variable.parameter"
+			],
+			"settings": {
+				"foreground": "#DEC3A0"
+			}
+		},
+		{
+			"name": "Properties",
+			"scope": [
+				"variable.other.member",
+				"variable.other.property"
+			],
+			"settings": {
+				"foreground": "#DBA6D6"
+			}
+		},
+		{
+			"name": "Macros and decorators",
+			"scope": [
+				"entity.name.macro",
+				"support.macro",
 				"entity.name.function.decorator",
 				"punctuation.decorator"
 			],
 			"settings": {
-				"foreground": "#EE9AB5"
+				"foreground": "#F2A272"
 			}
 		},
 		{

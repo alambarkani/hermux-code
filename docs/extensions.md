@@ -65,12 +65,34 @@ HermuxCode does not understand code by itself. Extensions connect it to language
 | `command` | A program in the `PATH`, or with a slash, a path inside of the extension such as `bin/server` |
 | `arguments` | Optional list of arguments, for example `["--stdio"]` |
 | `languages` | Names as in **Change Language Mode**, each with the [identifier](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocumentItem) that the server expects |
+| `token_kinds` | Optional, what the server's own token types mean, see [colors of code](#colors-of-code) |
 | `initialization_options` | Optional, sent to the server when it starts |
 | `settings` | Optional, for servers that ask for their configuration, grouped by section: `{ "gopls": { "staticcheck": true } }` |
 
 A server starts with the first open file in one of its languages and works on the open folder. If several extensions support a language, the one whose folder comes first in the alphabet is used.
 
-Language servers are used for renaming symbols (`F2`) so far. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
+Language servers are used for the colors of code and for renaming symbols (`F2`) so far. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
+
+### Colors of code
+
+The language server decides what each word is, and the theme of the editor decides which color that gets. Without a server, HermuxCode only goes by the look of the code: it cannot tell a method from a function, or a mistake from a name.
+
+These are the kinds that have a color, under `semanticTokenColors` in `assets/themes`:
+
+`keyword`, `variable`, `parameter`, `property`, `function`, `method`, `macro`, `type`, `typeParameter`, `namespace`, `constant`, `string`, `number`, `comment`, `operator`, `punctuation`, `decorator`, `label`, `unrecognized`
+
+A language simply never uses the kinds that it does not have, such as `macro`. `unrecognized` is for words that mean nothing in the language, and is the only kind in the plain text color.
+
+The server has to support [semantic tokens](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocument_semanticTokens) for whole files. Its standard types are understood as they are. If it has types of its own, `token_kinds` explains them:
+
+```ron
+token_kinds: {
+    "selfKeyword": "keyword",
+    "unresolvedReference": "unrecognized",
+},
+```
+
+Words of other types keep the color that they have without a server.
 
 ## Background programs
 

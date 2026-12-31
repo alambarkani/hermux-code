@@ -132,6 +132,7 @@ pub fn load_extensions(folder: &Path) -> LoadedExtensions {
 
 #[cfg(test)]
 mod tests {
+    use crate::language::tokens::TokenKind;
     use serde_json::json;
 
     use super::*;
@@ -171,6 +172,18 @@ mod tests {
         let broken: Vec<_> = loaded.broken.iter().map(BrokenExtension::folder_name).collect();
         assert_eq!(broken, ["broken", "typo"]);
         assert!(loaded.broken[1].error.contains("unknown language \"rust\""), "{:?}", loaded.broken);
+    }
+
+    #[test]
+    fn token_kinds_have_to_be_known() {
+        let folder = tempfile::tempdir().unwrap();
+        for (name, kind) in [("good", "typeParameter"), ("typo", "typeparameter")] {
+            let server = format!(r#"(command: "x", languages: {{}}, token_kinds: {{"generic": "{kind}"}})"#);
+            write_extension(folder.path(), name, &format!(r#"(name: "{name}", language_servers: [{server}])"#));
+        }
+        let loaded = load_extensions(folder.path());
+        assert_eq!(loaded.extensions[0].language_servers[0].token_kinds["generic"], TokenKind::TypeParameter);
+        assert!(loaded.broken[0].error.contains("unknown token kind \"typeparameter\""), "{:?}", loaded.broken);
     }
 
     #[test]

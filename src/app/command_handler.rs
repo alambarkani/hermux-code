@@ -70,7 +70,7 @@ impl HermuxApp {
     pub(super) fn run(&mut self, command: Command) {
         match command {
             Command::NewFile => {
-                let id = self.buffers.open_untitled(&self.theme.syntax, &self.settings);
+                let id = self.buffers.open_untitled(&self.theme.code, &self.settings);
                 self.groups.show_buffer(id, false);
             }
             Command::OpenFile => {
