@@ -1,13 +1,7 @@
 use std::path::PathBuf;
 
-use crossbeam_channel::{Receiver, Sender, TryRecvError, bounded};
-
-/// Both numbers start at zero, and columns count characters.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct TextPosition {
-    pub line: usize,
-    pub column: usize,
-}
+use super::reply::{Pending, Reply};
+use super::text::{TextEdit, TextPosition};
 
 #[derive(Clone, Debug)]
 pub struct RenameRequest {
@@ -18,13 +12,6 @@ pub struct RenameRequest {
 }
 
 #[derive(Clone, Debug)]
-pub struct TextEdit {
-    pub start: TextPosition,
-    pub end: TextPosition,
-    pub text: String,
-}
-
-#[derive(Clone, Debug)]
 pub struct FileEdits {
     pub path: PathBuf,
     pub edits: Vec<TextEdit>,
@@ -32,39 +19,5 @@ pub struct FileEdits {
 
 /// The changes in all files, or a message that explains why the name cannot be changed.
 pub type RenameAnswer = Result<Vec<FileEdits>, String>;
-
-/// Where a language server sends its answer.
-pub struct RenameReply {
-    sender: Sender<RenameAnswer>,
-    wake: Box<dyn Fn() + Send>,
-}
-
-impl RenameReply {
-    pub fn send(self, answer: RenameAnswer) {
-        // Nobody listens any more once the rename has been cancelled.
-        let _ = self.sender.send(answer);
-        (self.wake)();
-    }
-}
-
-pub struct PendingRename {
-    receiver: Receiver<RenameAnswer>,
-}
-
-impl PendingRename {
-    /// `wake` runs when the answer has arrived.
-    pub fn new(wake: impl Fn() + Send + 'static) -> (RenameReply, Self) {
-        let (sender, receiver) = bounded(1);
-        let reply = RenameReply { sender, wake: Box::new(wake) };
-        (reply, Self { receiver })
-    }
-
-    /// `None` as long as the language server is busy.
-    pub fn poll(&self) -> Option<RenameAnswer> {
-        match self.receiver.try_recv() {
-            Ok(answer) => Some(answer),
-            Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => Some(Err("The language server did not answer.".to_owned())),
-        }
-    }
-}
+pub type RenameReply = Reply<Vec<FileEdits>>;
+pub type PendingRename = Pending<Vec<FileEdits>>;

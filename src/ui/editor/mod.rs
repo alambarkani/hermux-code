@@ -10,5 +10,5 @@ mod view_state;
 
 pub use line_layout::{LineLayout, TextMetrics};
 pub use scroll_bar::ScrollBar;
-pub use view::{editor_id, show};
+pub use view::{EditorResponse, editor_id, show};
 pub use view_state::EditorViewState;

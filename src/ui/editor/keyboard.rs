@@ -34,7 +34,10 @@ fn handle_event(
         Event::Text(text) => {
             let mut characters = text.chars();
             match (characters.next(), characters.next()) {
-                (Some(typed), None) => document.type_char(typed),
+                (Some(typed), None) => {
+                    document.type_char(typed);
+                    state.typed = Some(typed);
+                }
                 _ => document.insert(&text),
             }
             true

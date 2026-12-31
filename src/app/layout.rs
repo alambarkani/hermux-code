@@ -4,6 +4,7 @@ use eframe::egui::{CentralPanel, Frame, Margin, Panel, Rect, Ui, UiBuilder, Vec2
 
 use super::HermuxApp;
 use super::action::Action;
+use super::code_assist::ShownEditor;
 use super::buffer_store::BufferStore;
 use super::command::Command;
 use super::editor_groups::{EditorGroup, Tab, TabContent};
@@ -252,6 +253,9 @@ impl HermuxApp {
                     self.actions.push(Action::FocusGroup(index));
                 }
                 shown.response.context_menu(|ui| show_editor_menu(ui, &mut self.actions));
+                if shown.has_focus || is_focused {
+                    self.shown_editor = Some(ShownEditor { buffer: *buffer_id, response: shown });
+                }
             }
         }
     }
@@ -280,6 +284,7 @@ impl HermuxApp {
                 }
             }
         }
+        self.update_code_assist();
         self.show_rename_box();
         if let Some(mut dialog) = self.dialog.take() {
             match dialog.show(&self.context, &self.theme) {
@@ -379,7 +384,7 @@ fn show_editor_menu(ui: &mut Ui, actions: &mut Vec<Action>) {
     ui.set_min_width(240.0);
     let sections: [&[Command]; 3] = [
         &[Command::Cut, Command::Copy, Command::Paste],
-        &[Command::RenameSymbol, Command::SelectNextOccurrence, Command::ToggleLineComment, Command::GoToSymbol],
+        &[Command::ShowExplanation, Command::RenameSymbol, Command::SelectNextOccurrence, Command::ToggleLineComment, Command::GoToSymbol],
         &[Command::GitShowChanges, Command::CommandPalette],
     ];
     for (index, commands) in sections.into_iter().enumerate() {

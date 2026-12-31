@@ -1,23 +1,26 @@
-use std::collections::HashMap;
-use std::io::{BufReader, Read, Write};
+use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
+use std::time::{Duration, Instant};
 
-use crossbeam_channel::{Receiver, Sender};
+use crossbeam_channel::{Receiver, RecvTimeoutError, Sender};
 use ropey::Rope;
 use serde_json::{Value, json};
 
 use super::ServerConfig;
-use super::documents::{SyncedDocuments, uri_of};
-use super::edits::read_workspace_edit;
-use super::messages::{read_message, write_message};
-use super::positions::PositionConverter;
-use super::semantic_tokens::{self, TokenLegend};
+use super::abilities::{Abilities, client_capabilities};
+use super::connection::{Connection, PendingAnswer};
+use super::documents::uri_of;
+use super::messages::read_message;
+use super::questions::Question;
 use crate::language::OpenDocument;
-use crate::language::rename::{RenameReply, RenameRequest};
+use crate::language::suggestions::TypingTriggers;
 use crate::language::tokens::{DocumentTokens, TokenReceiver};
 use crate::process::launcher::{Launch, RunningProcess};
 
+/// Classifying all documents after every key press would keep the server from more urgent answers.
+const TOKEN_DELAY: Duration = Duration::from_millis(150);
 const METHOD_NOT_FOUND: i64 = -32601;
 const FILE_CHANGED: u8 = 2;
 const FILE_DELETED: u8 = 3;
@@ -25,7 +28,7 @@ const FILE_DELETED: u8 = 3;
 pub enum Event {
     Documents(Vec<OpenDocument>),
     FilesChanged(Vec<PathBuf>),
-    Rename(RenameRequest, RenameReply),
+    Ask(Question),
     SendTokensTo(TokenReceiver),
     FromServer(ConnectionId, ServerEvent),
     Stop,
@@ -48,37 +51,23 @@ pub struct Worker {
     events: Sender<Event>,
     documents: Vec<OpenDocument>,
     token_receiver: Option<TokenReceiver>,
+    tokens_due: Option<Instant>,
+    /// Where the interface looks them up without waiting for this thread.
+    typing_triggers: Arc<Mutex<TypingTriggers>>,
     connection: Option<Connection>,
     last_connection: ConnectionId,
     /// Keeps a broken server from being started again with every key press.
     has_failed: bool,
 }
 
-struct Connection {
-    /// Closed when stopping, which is how servers without other means notice it.
-    input: Option<Box<dyn Write + Send>>,
-    process: Option<RunningProcess>,
-    last_id: i64,
-    pending: HashMap<i64, PendingAnswer>,
-    /// Renames from before the server was ready.
-    waiting: Vec<(RenameRequest, RenameReply)>,
-    is_ready: bool,
-    can_rename: bool,
-    /// Only for servers that classify tokens.
-    token_legend: Option<TokenLegend>,
-    /// Some servers tell when they are still loading a project and can only guess.
-    is_loading_project: bool,
-    documents: SyncedDocuments,
-}
-
-enum PendingAnswer {
-    Initialize,
-    Rename(RenameReply),
-    Tokens { path: PathBuf, text: Rope },
-}
-
 impl Worker {
-    pub fn new(config: ServerConfig, root: Option<PathBuf>, launch: Launch, events: Sender<Event>) -> Self {
+    pub fn new(
+        config: ServerConfig,
+        root: Option<PathBuf>,
+        launch: Launch,
+        events: Sender<Event>,
+        typing_triggers: Arc<Mutex<TypingTriggers>>,
+    ) -> Self {
         Self {
             config,
             root,
@@ -86,6 +75,8 @@ impl Worker {
             events,
             documents: Vec::new(),
             token_receiver: None,
+            tokens_due: None,
+            typing_triggers,
             connection: None,
             last_connection: 0,
             has_failed: false,
@@ -93,11 +84,11 @@ impl Worker {
     }
 
     pub fn run(mut self, events: &Receiver<Event>) {
-        for event in events {
+        while let Some(event) = self.next_event(events) {
             match event {
                 Event::Documents(documents) => self.update_documents(documents),
                 Event::FilesChanged(paths) => self.report_changed_files(&paths),
-                Event::Rename(request, reply) => self.rename(request, reply),
+                Event::Ask(question) => self.ask(question),
                 Event::SendTokensTo(receiver) => {
                     self.token_receiver = Some(receiver);
                     self.request_tokens();
@@ -111,6 +102,21 @@ impl Worker {
         if let Some(connection) = self.connection {
             connection.stop();
         }
+    }
+
+    /// Does what is due while nothing happens. `None` once nobody can send events any more.
+    fn next_event(&mut self, events: &Receiver<Event>) -> Option<Event> {
+        while let Some(due) = self.tokens_due {
+            match events.recv_deadline(due) {
+                Ok(event) => return Some(event),
+                Err(RecvTimeoutError::Timeout) => {
+                    self.tokens_due = None;
+                    self.request_tokens();
+                }
+                Err(RecvTimeoutError::Disconnected) => return None,
+            }
+        }
+        events.recv().ok()
     }
 
     fn update_documents(&mut self, documents: Vec<OpenDocument>) {
@@ -128,7 +134,7 @@ impl Worker {
                 connection.notify(notification.method, notification.parameters);
             }
         }
-        self.request_tokens();
+        self.tokens_due = Some(Instant::now() + TOKEN_DELAY);
     }
 
     /// Asks about all documents, because a change in one can give names in others a new meaning.
@@ -157,15 +163,19 @@ impl Worker {
         }
     }
 
-    fn rename(&mut self, request: RenameRequest, reply: RenameReply) {
+    /// Only starts the server for what was asked for explicitly, so that a broken one is not
+    /// started again with every key press.
+    fn ask(&mut self, question: Question) {
         if self.connection.is_none()
+            && question.is_worth_waiting()
             && let Err(error) = self.connect()
         {
-            reply.send(Err(error));
+            question.refuse(&error);
             return;
         }
-        if let Some(connection) = &mut self.connection {
-            connection.rename(request, reply);
+        match &mut self.connection {
+            Some(connection) => connection.ask(question),
+            None => question.refuse("The language server is not running."),
         }
     }
 
@@ -175,18 +185,7 @@ impl Worker {
         self.last_connection += 1;
         let (id, events) = (self.last_connection, self.events.clone());
         thread::spawn(move || forward_messages(launched.output, id, &events));
-        let mut connection = Connection {
-            input: Some(launched.input),
-            process: launched.process,
-            last_id: 0,
-            pending: HashMap::new(),
-            waiting: Vec::new(),
-            is_ready: false,
-            can_rename: false,
-            token_legend: None,
-            is_loading_project: false,
-            documents: SyncedDocuments::default(),
-        };
+        let mut connection = Connection::new(launched.input, launched.process);
         connection.request("initialize", self.initialize_parameters(), PendingAnswer::Initialize);
         self.connection = Some(connection);
         Ok(())
@@ -198,21 +197,7 @@ impl Worker {
             "clientInfo": {"name": "HermuxCode", "version": env!("CARGO_PKG_VERSION")},
             "rootUri": self.root.as_deref().and_then(|root| uri_of(root).ok()),
             "workspaceFolders": self.workspace_folders(),
-            "capabilities": {
-                "general": {"positionEncodings": ["utf-16"]},
-                "workspace": {
-                    "configuration": true,
-                    "workspaceFolders": true,
-                    "workspaceEdit": {"documentChanges": true},
-                    "semanticTokens": {"refreshSupport": true},
-                },
-                "textDocument": {
-                    "synchronization": {},
-                    "rename": {},
-                    "semanticTokens": semantic_tokens::client_capabilities(),
-                },
-                "experimental": {"serverStatusNotification": true},
-            },
+            "capabilities": client_capabilities(),
         });
         if !self.config.initialization_options.is_null() {
             parameters["initializationOptions"] = self.config.initialization_options.clone();
@@ -247,9 +232,9 @@ impl Worker {
                 };
                 match pending {
                     Some(PendingAnswer::Initialize) => self.finish_connecting(result),
-                    Some(PendingAnswer::Rename(reply)) => {
+                    Some(PendingAnswer::Question(question)) => {
                         if let Some(connection) = &self.connection {
-                            reply.send(result.and_then(|edit| read_workspace_edit(edit, &connection.documents)));
+                            question.answer(result, &connection.documents);
                         }
                     }
                     Some(PendingAnswer::Tokens { path, text }) => {
@@ -273,7 +258,7 @@ impl Worker {
 
     fn deliver_tokens(&self, path: PathBuf, text: Rope, answer: &Value) {
         if let Some(connection) = self.connection.as_ref().filter(|connection| !connection.is_loading_project)
-            && let (Some(legend), Some(receive)) = (&connection.token_legend, &self.token_receiver)
+            && let (Some(legend), Some(receive)) = (&connection.abilities.token_legend, &self.token_receiver)
         {
             let lines = legend.decode(answer, &text);
             receive(DocumentTokens { path, text, lines });
@@ -291,9 +276,9 @@ impl Worker {
         let Some(connection) = &mut self.connection else {
             return;
         };
-        let rename_provider = &answer["capabilities"]["renameProvider"];
-        connection.can_rename = rename_provider.is_object() || rename_provider == &Value::Bool(true);
-        connection.token_legend = TokenLegend::read(&answer["capabilities"], &self.config.token_kinds);
+        let abilities = Abilities::read(&answer["capabilities"], &self.config.token_kinds);
+        *self.typing_triggers.lock().unwrap_or_else(PoisonError::into_inner) = abilities.typing_triggers.clone();
+        connection.abilities = abilities;
         connection.is_ready = true;
         connection.notify("initialized", json!({}));
         if !self.config.settings.is_null() {
@@ -302,8 +287,8 @@ impl Worker {
         }
         self.sync_documents();
         if let Some(connection) = &mut self.connection {
-            for (request, reply) in std::mem::take(&mut connection.waiting) {
-                connection.rename(request, reply);
+            for question in std::mem::take(&mut connection.waiting) {
+                connection.ask(question);
             }
         }
     }
@@ -356,91 +341,15 @@ impl Worker {
             return;
         };
         self.has_failed = true;
-        let pending = connection.pending.drain().filter_map(|(_, pending)| match pending {
-            PendingAnswer::Rename(reply) => Some(reply),
-            PendingAnswer::Initialize | PendingAnswer::Tokens { .. } => None,
-        });
-        let waiting = connection.waiting.drain(..).map(|(_, reply)| reply);
-        for reply in pending.chain(waiting) {
-            reply.send(Err(reason.to_owned()));
+        for (_, pending) in connection.pending.drain() {
+            if let PendingAnswer::Question(question) = pending {
+                question.refuse(reason);
+            }
+        }
+        for question in connection.waiting.drain(..) {
+            question.refuse(reason);
         }
         connection.stop();
-    }
-}
-
-impl Connection {
-    fn rename(&mut self, request: RenameRequest, reply: RenameReply) {
-        if !self.is_ready {
-            self.waiting.push((request, reply));
-            return;
-        }
-        if !self.can_rename {
-            reply.send(Err("This language server cannot rename.".to_owned()));
-            return;
-        }
-        let position = self
-            .documents
-            .text(&request.path)
-            .and_then(|text| PositionConverter::new(text).to_lsp(request.position));
-        let (Some(position), Some(uri)) = (position, self.documents.uri(&request.path)) else {
-            reply.send(Err("The language server does not know this file.".to_owned()));
-            return;
-        };
-        let parameters = json!({
-            "textDocument": {"uri": uri},
-            "position": position,
-            "newName": request.new_name,
-        });
-        self.request("textDocument/rename", parameters, PendingAnswer::Rename(reply));
-    }
-
-    fn request_tokens(&mut self) {
-        if !self.is_ready || self.is_loading_project || self.token_legend.is_none() {
-            return;
-        }
-        let documents: Vec<_> = self
-            .documents
-            .iter()
-            .map(|(path, uri, text)| (json!({"textDocument": {"uri": uri}}), path.to_path_buf(), text.clone()))
-            .collect();
-        for (parameters, path, text) in documents {
-            self.request("textDocument/semanticTokens/full", parameters, PendingAnswer::Tokens { path, text });
-        }
-    }
-
-    fn request(&mut self, method: &str, parameters: Value, pending: PendingAnswer) {
-        self.last_id += 1;
-        self.pending.insert(self.last_id, pending);
-        let mut message = json!({"jsonrpc": "2.0", "id": self.last_id, "method": method});
-        if !parameters.is_null() {
-            message["params"] = parameters;
-        }
-        self.write(&message);
-    }
-
-    fn notify(&mut self, method: &str, parameters: Value) {
-        let mut message = json!({"jsonrpc": "2.0", "method": method});
-        if !parameters.is_null() {
-            message["params"] = parameters;
-        }
-        self.write(&message);
-    }
-
-    fn write(&mut self, message: &Value) {
-        if let Some(input) = &mut self.input {
-            // A server that no longer reads has ended, which the reading thread reports.
-            let _ = write_message(input, message);
-        }
-    }
-
-    fn stop(mut self) {
-        let id = self.last_id + 1;
-        self.write(&json!({"jsonrpc": "2.0", "id": id, "method": "shutdown"}));
-        self.notify("exit", Value::Null);
-        self.input = None;
-        if let Some(mut process) = self.process.take() {
-            thread::spawn(move || process.wait_or_kill());
-        }
     }
 }
 

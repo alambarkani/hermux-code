@@ -209,6 +209,14 @@ fn an_extension_that_was_added_meanwhile_is_not_installed_again() {
     assert!(driver.app().language_servers.for_language("Rust").is_some());
 }
 
+/// Uses the extension from the repository next to this one, with the rust-analyzer in it.
+pub fn install_rust_extension(driver: &mut Driver) {
+    let extension = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hermux-extensions/rust-language");
+    let program = extension.join("bin/rust-analyzer").to_string_lossy().replace('\\', "/");
+    let manifest = std::fs::read_to_string(extension.join("extension.ron")).unwrap();
+    driver.install_extension("rust-language", &manifest.replace("bin/rust-analyzer", &program));
+}
+
 #[test]
 #[ignore = "needs the Rust extension next to this repository, with its rust-analyzer"]
 fn rust_analyzer_decides_on_the_colors_of_words() {
@@ -216,10 +224,7 @@ fn rust_analyzer_decides_on_the_colors_of_words() {
         ("Cargo.toml", "[package]\nname = \"shapes\"\nedition = \"2024\"\n\n[workspace]\n"),
         ("src/main.rs", include_str!("colored_code.rs.txt")),
     ]);
-    let extension = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hermux-extensions/rust-language");
-    let program = extension.join("bin/rust-analyzer").to_string_lossy().replace('\\', "/");
-    let manifest = std::fs::read_to_string(extension.join("extension.ron")).unwrap();
-    driver.install_extension("rust-language", &manifest.replace("bin/rust-analyzer", &program));
+    install_rust_extension(&mut driver);
     driver.open("src/main.rs");
     let color_of = |app: &HermuxApp, line: usize, word: &str| {
         let buffer = app.buffers.iter().next().unwrap();

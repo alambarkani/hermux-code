@@ -1,7 +1,7 @@
 use ropey::Rope;
 use serde::{Deserialize, Serialize};
 
-use crate::language::rename::TextPosition;
+use crate::language::text::TextPosition;
 
 /// A position as the protocol counts it: characters are UTF-16 units.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

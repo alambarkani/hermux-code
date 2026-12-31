@@ -14,7 +14,10 @@ use super::documents::uri_of;
 use super::messages::{read_message, write_message};
 use super::*;
 use crate::process::launcher::Launched;
-use crate::language::rename::{PendingRename, RenameAnswer, TextPosition};
+use crate::language::rename::{PendingRename, RenameAnswer};
+use crate::language::reply::{Pending, Reply};
+use crate::language::suggestions::{DetailsRequest, SuggestionRequest};
+use crate::language::text::{CodePosition, TextPosition};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -268,4 +271,63 @@ fn tokens_are_sent_after_changes_but_not_while_the_project_loads() {
     peer.send(json!({"jsonrpc": "2.0", "id": 5, "method": "workspace/semanticTokens/refresh"}));
     assert_eq!(peer.receive()["result"], Value::Null);
     peer.expect("textDocument/semanticTokens/full");
+}
+
+fn question<T: Send + 'static>(ask: impl FnOnce(Reply<T>)) -> Result<T, String> {
+    let (sender, woken) = unbounded();
+    let (reply, pending) = Pending::new(move || sender.send(()).unwrap());
+    ask(reply);
+    woken.recv_timeout(TIMEOUT).expect("the question is answered");
+    pending.poll().unwrap()
+}
+
+#[test]
+fn suggestions_and_explanations_are_asked_for_at_a_position() {
+    let fixture = Fixture::new();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "😀.a")]);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({
+        "completionProvider": {"triggerCharacters": [".", ":"], "resolveProvider": true},
+        "signatureHelpProvider": {"triggerCharacters": ["("]},
+        "hoverProvider": true,
+    }));
+    peer.expect("textDocument/didOpen");
+    let triggers = fixture.server.typing_triggers();
+    assert_eq!((triggers.suggestions, triggers.parameters), (vec!['.', ':'], vec!['(']));
+    let at = CodePosition { path: fixture.folder.path().join("a.rs"), position: TextPosition { line: 0, column: 2 } };
+
+    let answering = thread::spawn(move || {
+        let request = peer.expect("textDocument/completion");
+        assert_eq!(request["params"]["position"], json!({"line": 0, "character": 3}));
+        assert_eq!(request["params"]["context"], json!({"triggerKind": 2, "triggerCharacter": "."}));
+        peer.answer(&request, json!([{"label": "area", "data": 7}]));
+        let request = peer.expect("completionItem/resolve");
+        assert_eq!(request["params"], json!({"label": "area", "data": 7}));
+        peer.answer(&request, json!({"label": "area", "documentation": "The area."}));
+        let request = peer.expect("textDocument/hover");
+        peer.answer(&request, json!({"contents": "a *value*"}));
+        let request = peer.expect("textDocument/signatureHelp");
+        peer.answer(&request, Value::Null);
+        peer
+    });
+    let request = SuggestionRequest { at: at.clone(), trigger: Some('.') };
+    let suggestions = question(|reply| fixture.server.suggest(request, reply)).unwrap();
+    let handle = suggestions.items[0].handle.clone().unwrap();
+    let request = DetailsRequest { path: at.path.clone(), handle };
+    let details = question(|reply| fixture.server.describe_suggestion(request, reply)).unwrap();
+    assert_eq!(details.documentation, "The area.");
+    let explanation = question(|reply| fixture.server.explain(at.clone(), reply)).unwrap();
+    assert_eq!(explanation.as_deref(), Some("a *value*"));
+    assert_eq!(question(|reply| fixture.server.parameter_hints(at, reply)), Ok(None));
+    answering.join().unwrap();
+}
+
+#[test]
+fn a_starting_server_only_keeps_renames_waiting() {
+    let fixture = Fixture::new();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "a")]);
+    let _peer = fixture.peer();
+    let at = CodePosition { path: fixture.folder.path().join("a.rs"), position: TextPosition { line: 0, column: 0 } };
+    let refusal = question(|reply| fixture.server.explain(at, reply)).unwrap_err();
+    assert!(refusal.contains("still starting"));
 }

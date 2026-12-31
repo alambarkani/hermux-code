@@ -38,6 +38,7 @@ const MENUS: &[Menu] = &[
             &[Command::Cut, Command::Copy, Command::Paste],
             &[Command::Find, Command::Replace],
             &[Command::FindInFiles, Command::ReplaceInFiles],
+            &[Command::ShowSuggestions, Command::ShowParameters, Command::ShowExplanation],
             &[Command::RenameSymbol, Command::ToggleLineComment],
         ],
     ),

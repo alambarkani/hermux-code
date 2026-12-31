@@ -67,6 +67,9 @@ commands! {
     FindInFiles: Always, "Edit: Find in Files", [ctrl_shift(Key::F)];
     ReplaceInFiles: Always, "Edit: Replace in Files", [ctrl_shift(Key::H)];
     RenameSymbol: Editor, "Edit: Rename Symbol…", [plain(Key::F2)];
+    ShowSuggestions: Editor, "Edit: Show Suggestions", [ctrl(Key::Space)];
+    ShowParameters: Editor, "Edit: Show Parameter Hints", [ctrl_shift(Key::Space)];
+    ShowExplanation: Editor, "Edit: Explain Symbol", [after_ctrl_k(ctrl(Key::I))];
     ToggleLineComment: Editor, "Edit: Toggle Line Comment", [ctrl(Key::Slash)];
     SelectAll: Editor, "Selection: Select All", [ctrl(Key::A)];
     SelectLine: Editor, "Selection: Select Line", [ctrl(Key::L)];

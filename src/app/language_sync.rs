@@ -6,7 +6,7 @@ use crate::editor::buffer::BufferId;
 use crate::language::OpenDocument;
 
 /// Servers would have to analyse every key press otherwise.
-const SETTLE_TIME: Duration = Duration::from_millis(300);
+const SETTLE_TIME: Duration = Duration::from_millis(150);
 
 /// Tells whether the language servers know the current state of the open files.
 #[derive(Default)]

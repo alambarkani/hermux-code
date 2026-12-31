@@ -71,6 +71,18 @@ pub fn line_comment_prefix(syntax_name: &str) -> Option<&'static str> {
     })
 }
 
+/// Colours a short piece of code, such as an example. Takes the name or file extension of its
+/// language and returns its lines.
+pub fn highlight_text(text: &str, language: &str, theme: &Arc<CodeTheme>) -> Vec<(String, Vec<Span>)> {
+    const TIME_LIMIT: Duration = Duration::from_millis(20);
+    let syntax = SYNTAXES.find_syntax_by_token(language).unwrap_or_else(|| SYNTAXES.find_syntax_plain_text());
+    let mut document = Document::untitled(0);
+    document.insert(text);
+    let mut highlighter = Highlighter::new(syntax, Arc::clone(theme));
+    highlighter.advance(&document, TIME_LIMIT);
+    (0..document.line_count()).map(|line| (document.line_text(line), highlighter.spans(line).to_vec())).collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Span {
     /// Byte offset in the line where this span stops and the next begins.

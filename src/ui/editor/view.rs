@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::time::Duration;
 
 use eframe::egui::output::IMEOutput;
@@ -23,6 +24,18 @@ const MAX_OCCURRENCE_CHARS: usize = 200;
 pub struct EditorResponse {
     pub response: Response,
     pub has_focus: bool,
+    /// The sign that was typed in this frame.
+    pub typed: Option<char>,
+    /// `None` if the cursor is out of view.
+    pub cursor: Option<Rect>,
+    pub char_width: f32,
+    pub hovered: Option<HoveredWord>,
+}
+
+/// The word under the pointer.
+pub struct HoveredWord {
+    pub range: Range<usize>,
+    pub rect: Rect,
 }
 
 /// The keyboard focus id of the editor in a group.
@@ -120,7 +133,35 @@ pub fn show(
         find_bar::show(ui, id.with("find"), rect, buffer, state, theme);
     }
     ui.advance_cursor_after_rect(rect);
-    EditorResponse { response, has_focus }
+    EditorResponse {
+        has_focus,
+        typed: state.typed.take(),
+        cursor: cursor_rect.filter(|cursor| areas.text.intersects(*cursor)),
+        char_width: metrics.char_width,
+        hovered: hovered_word(&response, buffer, areas.text, state, &lines),
+        response,
+    }
+}
+
+fn hovered_word(
+    response: &Response,
+    buffer: &Buffer,
+    area: Rect,
+    state: &EditorViewState,
+    lines: &[VisibleLine],
+) -> Option<HoveredWord> {
+    let pointer = response.hover_pos().filter(|pointer| area.contains(*pointer))?;
+    let line = lines.iter().rev().find(|line| line.top <= pointer.y)?;
+    let left = area.left() - state.scroll_x;
+    let offset = line.start + line.layout.column_at(pointer.x - left);
+    let word = buffer.document.word_at(offset).range();
+    if word.is_empty() || word.start < line.start {
+        return None;
+    }
+    let x = |offset: usize| left + line.layout.x_of(offset - line.start);
+    let bottom = lines.iter().find(|other| other.line == line.line + 1).map_or(area.bottom(), |next| next.top);
+    let rect = Rect::from_min_max(pos2(x(word.start), line.top), pos2(x(word.end), bottom));
+    rect.contains(pointer).then_some(HoveredWord { range: word, rect })
 }
 
 fn handle_wheel(ui: &Ui, response: &Response, state: &mut EditorViewState) {

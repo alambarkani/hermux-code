@@ -71,7 +71,17 @@ HermuxCode does not understand code by itself. Extensions connect it to language
 
 A server starts with the first open file in one of its languages and works on the open folder. If several extensions support a language, the one whose folder comes first in the alphabet is used.
 
-Language servers are used for the colors of code and for renaming symbols (`F2`) so far. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
+HermuxCode asks a server for what it announces to support:
+
+| Feature | When |
+| --- | --- |
+| Suggestions | While typing a word, after the server's `triggerCharacters`, or with `Ctrl+Space`. `Enter` or `Tab` inserts one, with its import if it has one. `Tab` then visits the places to fill in |
+| Parameter hints | After the server's `triggerCharacters` for signatures, or with `Ctrl+Shift+Space` |
+| Explanations | With the pointer on a word, or with `Ctrl+K Ctrl+I` |
+| Renaming symbols | With `F2` |
+| [Colors of code](#colors-of-code) | Always |
+
+Errors in code and going to definitions are not supported yet. Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
 
 ### Colors of code
 

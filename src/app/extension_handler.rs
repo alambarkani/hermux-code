@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::HermuxApp;
 use super::action::Action;
+use super::code_assist::CodeAssist;
 use super::code_tokens::TokenInbox;
 use crate::editor::buffer::Buffer;
 use crate::extensions::background_program::BackgroundPrograms;
@@ -186,6 +187,7 @@ impl HermuxApp {
         self.token_inbox = None;
         self.buffers.iter_mut().for_each(Buffer::clear_tokens);
         self.symbol_rename = None;
+        self.code_assist = CodeAssist::default();
     }
 
     /// Replaces all servers, because each of them works on one folder. Their programs only run

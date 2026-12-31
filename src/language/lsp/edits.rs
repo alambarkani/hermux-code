@@ -10,7 +10,8 @@ use url::Url;
 use super::documents::SyncedDocuments;
 use super::positions::{LspPosition, PositionConverter};
 use crate::editor::text_file;
-use crate::language::rename::{FileEdits, RenameAnswer, TextEdit};
+use crate::language::rename::{FileEdits, RenameAnswer};
+use crate::language::text::TextEdit;
 use crate::workspace::is_same_path;
 
 #[derive(Deserialize)]
@@ -38,15 +39,29 @@ struct DocumentIdentifier {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct LspTextEdit {
-    range: LspRange,
-    new_text: String,
+pub struct LspTextEdit {
+    pub range: LspRange,
+    pub new_text: String,
 }
 
 #[derive(Deserialize)]
-struct LspRange {
-    start: LspPosition,
-    end: LspPosition,
+pub struct LspRange {
+    pub start: LspPosition,
+    pub end: LspPosition,
+}
+
+/// `None` if one of the edits does not fit the text.
+pub fn convert_edits(edits: Vec<LspTextEdit>, converter: &PositionConverter) -> Option<Vec<TextEdit>> {
+    edits
+        .into_iter()
+        .map(|edit| {
+            Some(TextEdit {
+                start: converter.to_editor(edit.range.start)?,
+                end: converter.to_editor(edit.range.end)?,
+                text: edit.new_text,
+            })
+        })
+        .collect()
 }
 
 /// Reads the changes that a server wants to make, with positions as the editor counts them.
@@ -93,17 +108,7 @@ fn convert_file(path: PathBuf, edits: Vec<LspTextEdit>, documents: &SyncedDocume
             Rope::from_str(&loaded.text)
         }
     };
-    let converter = PositionConverter::new(&text);
-    let edits = edits
-        .into_iter()
-        .map(|edit| {
-            Some(TextEdit {
-                start: converter.to_editor(edit.range.start)?,
-                end: converter.to_editor(edit.range.end)?,
-                text: edit.new_text,
-            })
-        })
-        .collect::<Option<Vec<_>>>()
+    let edits = convert_edits(edits, &PositionConverter::new(&text))
         .ok_or_else(|| format!("The changes do not fit the text of {}.", path.display()))?;
     Ok(FileEdits { path, edits })
 }

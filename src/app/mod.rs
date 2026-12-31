@@ -2,6 +2,7 @@ pub mod action;
 mod background;
 mod buffer_store;
 pub mod command;
+mod code_assist;
 mod code_tokens;
 mod command_handler;
 mod editor_groups;
@@ -27,6 +28,7 @@ use eframe::egui::{ColorImage, Context, IconData, TextureHandle, TextureOptions,
 
 use action::{Action, AfterQuitting};
 use buffer_store::BufferStore;
+use code_assist::{CodeAssist, ShownEditor};
 use code_tokens::TokenInbox;
 use editor_groups::EditorGroups;
 use language_sync::DocumentSync;
@@ -91,6 +93,8 @@ pub struct HermuxApp {
 
     quick_input: Option<QuickInput>,
     symbol_rename: Option<SymbolRename>,
+    code_assist: CodeAssist,
+    shown_editor: Option<ShownEditor>,
     dialog: Option<Dialog>,
     notifications: Notifications,
     pending_key: Option<KeyPress>,
@@ -143,6 +147,8 @@ impl HermuxApp {
             terminals: TerminalPanel::default(),
             quick_input: None,
             symbol_rename: None,
+            code_assist: CodeAssist::default(),
+            shown_editor: None,
             dialog: None,
             notifications: Notifications::default(),
             pending_key: None,
@@ -261,6 +267,7 @@ impl HermuxApp {
         self.poll_background_work();
         self.handle_close_request();
         self.handle_dropped_files();
+        self.handle_assist_keys();
         self.handle_shortcuts();
         self.show_window(ui);
         self.show_overlays();

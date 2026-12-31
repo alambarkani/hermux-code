@@ -1,25 +1,36 @@
 //! Talks to language servers that run as programs of their own, in the Language Server Protocol.
 
+mod abilities;
+mod code_info;
+mod connection;
 mod documents;
 mod edits;
 mod messages;
 mod positions;
+mod questions;
 mod semantic_tokens;
+mod suggestions;
 #[cfg(test)]
 mod tests;
 mod worker;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use crossbeam_channel::{Sender, unbounded};
 use serde_json::Value;
 
+use super::code_info::ParameterHints;
 use super::rename::{RenameReply, RenameRequest};
+use super::reply::Reply;
+use super::suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions, TypingTriggers};
+use super::text::CodePosition;
 use super::tokens::{TokenKind, TokenReceiver};
 use super::{LanguageServer, OpenDocument};
 use crate::process::launcher::{Launch, launch_program};
+use questions::Question;
 use worker::{Event, Worker};
 
 /// How an extension describes a language server.
@@ -41,6 +52,7 @@ pub struct ServerConfig {
 /// responsible for, and ends when this is dropped.
 pub struct LspServer {
     languages: HashMap<String, String>,
+    typing_triggers: Arc<Mutex<TypingTriggers>>,
     events: Sender<Event>,
 }
 
@@ -54,10 +66,11 @@ impl LspServer {
 
     fn with_launcher(config: ServerConfig, root: Option<PathBuf>, launch: Launch) -> Self {
         let (sender, receiver) = unbounded();
+        let typing_triggers = Arc::default();
         let languages = config.languages.clone();
-        let worker = Worker::new(config, root, launch, sender.clone());
+        let worker = Worker::new(config, root, launch, sender.clone(), Arc::clone(&typing_triggers));
         thread::spawn(move || worker.run(&receiver));
-        Self { languages, events: sender }
+        Self { languages, typing_triggers, events: sender }
     }
 
     fn send(&self, event: Event) {
@@ -86,10 +99,30 @@ impl LanguageServer for LspServer {
     }
 
     fn rename(&self, request: RenameRequest, reply: RenameReply) {
-        self.send(Event::Rename(request, reply));
+        self.send(Event::Ask(Question::Rename(request, reply)));
     }
 
     fn send_tokens_to(&self, receiver: TokenReceiver) {
         self.send(Event::SendTokensTo(receiver));
+    }
+
+    fn typing_triggers(&self) -> TypingTriggers {
+        self.typing_triggers.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    fn suggest(&self, request: SuggestionRequest, reply: Reply<Suggestions>) {
+        self.send(Event::Ask(Question::Suggest(request, reply)));
+    }
+
+    fn describe_suggestion(&self, request: DetailsRequest, reply: Reply<SuggestionDetails>) {
+        self.send(Event::Ask(Question::DescribeSuggestion(request, reply)));
+    }
+
+    fn explain(&self, at: CodePosition, reply: Reply<Option<String>>) {
+        self.send(Event::Ask(Question::Explain(at, reply)));
+    }
+
+    fn parameter_hints(&self, at: CodePosition, reply: Reply<Option<ParameterHints>>) {
+        self.send(Event::Ask(Question::ParameterHints(at, reply)));
     }
 }

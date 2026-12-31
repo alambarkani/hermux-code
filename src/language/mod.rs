@@ -1,7 +1,12 @@
 //! The connection to language servers. The editor has none itself: extensions bring them.
 
+pub mod code_info;
 pub mod lsp;
 pub mod rename;
+pub mod reply;
+pub mod suggestion_filter;
+pub mod suggestions;
+pub mod text;
 pub mod tokens;
 
 use std::path::{Path, PathBuf};
@@ -9,7 +14,11 @@ use std::sync::Arc;
 
 use ropey::Rope;
 
+use code_info::ParameterHints;
 use rename::{RenameReply, RenameRequest};
+use reply::Reply;
+use suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions, TypingTriggers};
+use text::CodePosition;
 use tokens::TokenReceiver;
 
 /// The text of an open file, which may have unsaved changes.
@@ -21,8 +30,10 @@ pub struct OpenDocument {
     pub text: Rope,
 }
 
+const NOT_SUPPORTED: &str = "This language server does not support that.";
+
 /// Understands the code of one or more languages. Methods must not block: answers go to the
-/// reply, from any thread.
+/// reply, from any thread. Requests always follow an update with the current documents.
 pub trait LanguageServer: Send + Sync {
     /// Takes names as in the language picker, for example `Rust`.
     fn supports(&self, language: &str) -> bool;
@@ -33,12 +44,34 @@ pub trait LanguageServer: Send + Sync {
     /// Tells about files that were written, created or deleted on disk.
     fn files_changed(&self, paths: &[PathBuf]);
 
-    /// Always follows an update with the current documents.
     fn rename(&self, request: RenameRequest, reply: RenameReply);
 
     /// Servers that can tell what the words in the open documents are do so from now on, for all
     /// of them and again after every change.
     fn send_tokens_to(&self, _receiver: TokenReceiver) {}
+
+    fn typing_triggers(&self) -> TypingTriggers {
+        TypingTriggers::default()
+    }
+
+    fn suggest(&self, _request: SuggestionRequest, reply: Reply<Suggestions>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Only for suggestions with a handle, as long as the document has not changed since.
+    fn describe_suggestion(&self, _request: DetailsRequest, reply: Reply<SuggestionDetails>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Explains a name in Markdown, or answers `None` if there is nothing to say.
+    fn explain(&self, _at: CodePosition, reply: Reply<Option<String>>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Answers `None` outside of calls.
+    fn parameter_hints(&self, _at: CodePosition, reply: Reply<Option<ParameterHints>>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
 }
 
 #[derive(Default)]

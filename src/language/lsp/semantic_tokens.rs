@@ -4,7 +4,7 @@ use ropey::Rope;
 use serde_json::{Value, json};
 
 use super::positions::{LspPosition, PositionConverter};
-use crate::language::rename::TextPosition;
+use crate::language::text::TextPosition;
 use crate::language::tokens::{Token, TokenKind};
 
 const NUMBERS_PER_TOKEN: usize = 5;

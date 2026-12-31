@@ -1,5 +1,6 @@
 pub mod activity_bar;
 pub mod breadcrumbs;
+pub mod code_assist;
 pub mod dialog;
 pub mod diff_view;
 pub mod docking;

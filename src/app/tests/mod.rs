@@ -1,3 +1,4 @@
+mod code_assist;
 mod driver;
 mod editing;
 mod extensions;

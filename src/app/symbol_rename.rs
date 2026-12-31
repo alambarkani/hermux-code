@@ -5,7 +5,8 @@ use super::HermuxApp;
 use crate::editor::buffer::BufferId;
 use crate::editor::movement::is_word_char;
 use crate::language::LanguageServer;
-use crate::language::rename::{FileEdits, PendingRename, RenameRequest, TextPosition};
+use crate::language::rename::{FileEdits, PendingRename, RenameRequest};
+use crate::language::text::TextPosition;
 use crate::ui::rename_box::{RenameBox, RenameBoxResult};
 
 /// A rename from asking for the new name until the language server has answered.

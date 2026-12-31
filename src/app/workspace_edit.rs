@@ -4,7 +4,8 @@ use super::HermuxApp;
 use crate::editor::buffer::BufferId;
 use crate::editor::document::{Document, Edit};
 use crate::editor::text_file::{self, FileFormat};
-use crate::language::rename::{FileEdits, TextEdit, TextPosition};
+use crate::language::rename::FileEdits;
+use crate::language::text::{TextEdit, TextPosition};
 use crate::workspace::relative_label;
 
 /// The edits of one file, checked against its current text.

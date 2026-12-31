@@ -7,6 +7,7 @@ pub mod highlighter;
 pub mod movement;
 mod recolored_spans;
 pub mod selection;
+pub mod snippet;
 #[cfg(test)]
 pub mod test_support;
 pub mod text_file;
