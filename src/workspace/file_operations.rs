@@ -33,16 +33,13 @@ pub fn rename(path: &Path, name: &str) -> Result<PathBuf> {
 }
 
 /// Deletes by moving to the system recycle bin, so it can be restored.
-#[cfg(not(test))]
 pub fn move_to_trash(path: &Path) -> Result<()> {
+    if cfg!(test) {
+        // Tests must not fill the real recycle bin.
+        let result = if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) };
+        return result.context("Could not delete the item");
+    }
     trash::delete(path).context("Could not move the item to the Recycle Bin")
-}
-
-/// Tests must not fill the real recycle bin.
-#[cfg(test)]
-pub fn move_to_trash(path: &Path) -> Result<()> {
-    if path.is_dir() { fs::remove_dir_all(path)? } else { fs::remove_file(path)? }
-    Ok(())
 }
 
 /// Opens the system file manager with the item selected.
