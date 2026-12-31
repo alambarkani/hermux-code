@@ -154,6 +154,7 @@ commands! {
     ReloadExtensions: Window, "Extensions: Reload Extensions", [];
     CheckForUpdates: Window, "Help: Check for Updates…", [];
     OpenCrashLog: Window, "Help: Open Crash Log", [];
+    ShowThirdPartyNotices: Window, "Help: Third-Party Notices", [];
     ShowAbout: Window, "Help: About", [];
 }
 

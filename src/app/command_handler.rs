@@ -17,6 +17,8 @@ use crate::ui::quick_input::{Choice, QuickInput};
 use crate::workspace::relative_label;
 
 const ZOOM_STEP: f32 = 1.1;
+/// Part of the program, because updates only replace the program and not the files next to it.
+const THIRD_PARTY_NOTICES: &str = include_str!("../../THIRD-PARTY-NOTICES.txt");
 
 impl HermuxApp {
     pub(super) fn run(&mut self, command: Command) {
@@ -187,6 +189,7 @@ impl HermuxApp {
             Command::ReloadExtensions => self.reload_extensions(),
             Command::CheckForUpdates => self.check_for_updates(),
             Command::OpenCrashLog => self.open_crash_log(),
+            Command::ShowThirdPartyNotices => self.show_third_party_notices(),
             Command::ShowAbout => self.show_about(),
             Command::GitInitialize
             | Command::GitRefresh
@@ -415,6 +418,16 @@ impl HermuxApp {
             self.open_file(&path, None, false);
         } else {
             self.notifications.info("No crashes have been recorded.");
+        }
+    }
+
+    fn show_third_party_notices(&mut self) {
+        let path = self.config.third_party_notices_path();
+        let folder = path.parent().unwrap_or(&path);
+        let written = std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&path, THIRD_PARTY_NOTICES));
+        match written {
+            Ok(()) => self.open_file(&path, None, false),
+            Err(error) => self.notifications.error(format!("The notices could not be written: {error}")),
         }
     }
 

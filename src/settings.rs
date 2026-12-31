@@ -177,6 +177,10 @@ impl ConfigStore {
         self.folder.join("crash.log")
     }
 
+    pub fn third_party_notices_path(&self) -> PathBuf {
+        self.folder.join("THIRD-PARTY-NOTICES.txt")
+    }
+
     fn session_path(&self) -> PathBuf {
         self.folder.join("session.json")
     }

@@ -81,7 +81,7 @@ Without trust, no file of the folder reaches a language server, and Git is turne
 | `src/workspace` | File tree, file index, search in files, file watcher |
 | `src/git`, `src/terminal`, `src/theme` | Git commands, terminal sessions, color themes |
 | `assets` | Fonts, icons, themes and the logo |
-| `installer` | The Windows installer and the script that builds a release |
+| `installer` | The Windows installer, the script that builds a release, and the programs that sign it and collect the licenses in it |
 
 Panels never change the application directly. They record an `Action`, which `HermuxApp` carries out after the frame.
 
@@ -97,4 +97,6 @@ GitHub runs `cargo test` for every push and pull request.
 
 ## License
 
-[MIT](LICENSE). The bundled fonts and icons have licenses of their own: [JetBrains Mono](assets/fonts/JetBrainsMono-LICENSE.txt), [Codicons](assets/icons/codicon-LICENSE.txt) and [Seti](assets/icons/seti-LICENSE.txt).
+[MIT](LICENSE). The fonts, icons and libraries that HermuxCode contains have licenses of their own, which are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), in the folder of the installed program and under **Help: Third-Party Notices**.
+
+That file is generated. After changing a dependency, a font or an icon, run `cargo run --package notices` and commit the result. `cargo test --workspace` fails if it is outdated.

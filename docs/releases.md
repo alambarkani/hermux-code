@@ -44,7 +44,7 @@ Keep a copy of the private key and the password somewhere safe, and never commit
 
 ## Publishing a version
 
-1. Raise `version` in `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and commit both.
+1. Raise `version` in `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and commit both. If you also update dependencies, run `cargo run --package notices` and commit `THIRD-PARTY-NOTICES.txt` as well.
 2. Push a tag with the same version:
 
    ```powershell

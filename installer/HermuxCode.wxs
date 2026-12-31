@@ -26,6 +26,8 @@
     <Feature Id="Main">
       <Component Id="Program" Directory="INSTALLFOLDER" Guid="6f14084c-2afb-4d4d-888b-1166e5f09d85">
         <File Id="ProgramFile" Source="$(Program)" Name="hermux-code.exe" />
+        <File Id="LicenseFile" Source="$(Root)\LICENSE" Name="LICENSE.txt" />
+        <File Id="ThirdPartyNoticesFile" Source="$(Root)\THIRD-PARTY-NOTICES.txt" />
         <RemoveFile Id="ReplacedPrograms" Name="*.old" On="uninstall" />
         <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
         <RemoveFolder Id="RemoveUserProgramsFolder" Directory="UserProgramsFolder" On="uninstall" />

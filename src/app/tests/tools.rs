@@ -77,3 +77,14 @@ fn a_terminal_opens_and_closes_with_the_panel() {
     driver.wait_until("the shell has ended", |app| app.terminals.is_empty());
     assert!(!driver.app().is_panel_visible);
 }
+
+#[test]
+fn the_notices_name_everything_inside_of_the_program() {
+    let mut driver = Driver::new(&[]);
+    for _ in 0..2 {
+        driver.run(Command::ShowThirdPartyNotices);
+        assert_eq!(driver.tab_titles(), ["THIRD-PARTY-NOTICES.txt"]);
+    }
+    let notices = driver.text();
+    assert!(["JetBrains Mono", "Codicons", "Seti UI", "\negui "].iter().all(|name| notices.contains(name)));
+}

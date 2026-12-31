@@ -7,7 +7,7 @@ license = "MIT"
 repository = "https://github.com/alambarkani/hermux-code"
 
 [workspace]
-members = ["installer/signer"]
+members = ["installer/notices", "installer/signer"]
 
 [dependencies]
 alacritty_terminal = "0.26"

@@ -44,7 +44,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $output 'latest.json'), ($manifest | ConvertTo-Json))
 
     wix build installer/HermuxCode.wxs -arch x64 -pdbtype none `
-        -d "Version=$version" -d "Program=$program" -d "Assets=$root\assets\branding" `
+        -d "Version=$version" -d "Program=$program" -d "Assets=$root\assets\branding" -d "Root=$root" `
         -out (Join-Path $output "HermuxCode-$version-x64.msi")
     Assert-Success 'Building the installer'
     Get-ChildItem $output | Select-Object Name, Length
