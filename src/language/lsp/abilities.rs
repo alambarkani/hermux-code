@@ -22,6 +22,7 @@ pub fn client_capabilities() -> Value {
             "rename": {},
             "semanticTokens": semantic_tokens::client_capabilities(),
             "completion": suggestions::client_capabilities(),
+            "definition": {},
             "hover": {"contentFormat": ["markdown", "plaintext"]},
             "signatureHelp": {
                 "contextSupport": false,
@@ -43,6 +44,7 @@ pub struct Abilities {
     pub can_suggest: bool,
     pub can_describe_suggestions: bool,
     pub can_explain: bool,
+    pub can_find_definitions: bool,
     pub can_hint_parameters: bool,
     pub typing_triggers: TypingTriggers,
     /// Only for servers that classify tokens.
@@ -60,6 +62,7 @@ impl Abilities {
             can_suggest: has("completionProvider"),
             can_describe_suggestions: capabilities["completionProvider"]["resolveProvider"] == Value::Bool(true),
             can_explain: has("hoverProvider"),
+            can_find_definitions: has("definitionProvider"),
             can_hint_parameters: has("signatureHelpProvider"),
             typing_triggers: TypingTriggers {
                 suggestions: trigger_characters(&capabilities["completionProvider"]),

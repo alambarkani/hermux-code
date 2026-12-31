@@ -1,6 +1,7 @@
-//! Help with writing code: suggestions, parameter hints and explanations. The language servers
+//! Help with writing code: suggestions, parameter hints, explanations and definitions. The language servers
 //! of extensions know the answers. This decides when to ask, and what happens with them.
 
+mod definition;
 mod explanation;
 mod parameters;
 mod suggestions;
@@ -17,6 +18,7 @@ use crate::language::LanguageServer;
 use crate::language::reply::{Pending, Reply};
 use crate::language::text::{CodePosition, TextPosition};
 use crate::ui::editor::{EditorResponse, editor_id};
+use definition::DefinitionSearch;
 use explanation::ExplanationSession;
 use parameters::ParameterSession;
 use suggestions::{LateDetails, SuggestionSession};
@@ -28,6 +30,7 @@ pub(super) struct CodeAssist {
     snippet: Option<(BufferId, SnippetStops)>,
     parameters: Option<ParameterSession>,
     explanation: Option<ExplanationSession>,
+    definition: Option<DefinitionSearch>,
 }
 
 /// The editor of the active group as it was just drawn.
@@ -122,6 +125,7 @@ impl HermuxApp {
     /// Reacts to what happened in the editor and draws the popups on top of it.
     pub(super) fn update_code_assist(&mut self) {
         self.add_late_details();
+        self.receive_definitions();
         let is_covered = self.dialog.is_some() || self.quick_input.is_some() || self.symbol_rename.is_some();
         let Some(editor) = self.shown_editor.take().filter(|_| !is_covered) else {
             self.code_assist.suggestions = None;

@@ -248,9 +248,14 @@ impl HermuxApp {
                 if buffer.has_disk_conflict {
                     show_conflict_bar(ui, *buffer_id, &mut self.actions);
                 }
+                let language = buffer.highlighter.syntax_name();
+                tab.view.has_definitions = self.language_servers.for_language(language).is_some();
                 let shown = editor::show(ui, id, buffer, &mut tab.view, &self.settings, &self.theme);
                 if shown.has_focus && !is_focused {
                     self.actions.push(Action::FocusGroup(index));
+                }
+                if shown.is_definition_wanted {
+                    self.actions.push(Action::Run(Command::GoToDefinition));
                 }
                 shown.response.context_menu(|ui| show_editor_menu(ui, &mut self.actions));
                 if shown.has_focus || is_focused {
@@ -384,7 +389,7 @@ fn show_editor_menu(ui: &mut Ui, actions: &mut Vec<Action>) {
     ui.set_min_width(240.0);
     let sections: [&[Command]; 3] = [
         &[Command::Cut, Command::Copy, Command::Paste],
-        &[Command::ShowExplanation, Command::RenameSymbol, Command::SelectNextOccurrence, Command::ToggleLineComment, Command::GoToSymbol],
+        &[Command::GoToDefinition, Command::ShowExplanation, Command::RenameSymbol, Command::SelectNextOccurrence, Command::ToggleLineComment, Command::GoToSymbol],
         &[Command::GitShowChanges, Command::CommandPalette],
     ];
     for (index, commands) in sections.into_iter().enumerate() {

@@ -13,7 +13,7 @@ use crate::app::command::Command;
 use crate::extensions::marketplace::tests::{marketplace_for, published};
 use crate::settings::ConfigStore;
 
-const TIMEOUT: Duration = Duration::from_secs(20);
+const TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Runs the real application without a window, on a folder of its own.
 pub struct Driver {

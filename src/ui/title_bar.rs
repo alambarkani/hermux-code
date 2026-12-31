@@ -66,7 +66,7 @@ const MENUS: &[Menu] = &[
         "Go",
         &[
             &[Command::GoBack, Command::GoForward],
-            &[Command::QuickOpen, Command::GoToSymbol, Command::GoToLine, Command::GoToBracket],
+            &[Command::QuickOpen, Command::GoToSymbol, Command::GoToDefinition, Command::GoToLine, Command::GoToBracket],
             &[Command::NextEditor, Command::PreviousEditor],
         ],
     ),

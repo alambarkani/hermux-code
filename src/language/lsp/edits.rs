@@ -1,15 +1,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use ropey::Rope;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::Value;
 use url::Url;
 
-use super::documents::SyncedDocuments;
+use super::documents::{SyncedDocuments, path_of};
 use super::positions::{LspPosition, PositionConverter};
-use crate::editor::text_file;
 use crate::language::rename::{FileEdits, RenameAnswer};
 use crate::language::text::TextEdit;
 use crate::workspace::is_same_path;
@@ -70,9 +68,8 @@ pub fn read_workspace_edit(edit: Value, documents: &SyncedDocuments) -> RenameAn
         serde_json::from_value(edit).map_err(|error| format!("The language server sent a broken answer: {error}"))?;
     let mut files: Vec<(PathBuf, Vec<LspTextEdit>)> = Vec::new();
     for (uri, edits) in edit.map(changed_files).transpose()?.unwrap_or_default() {
-        let path = uri
-            .to_file_path()
-            .map_err(|()| format!("The language server wants to change {uri}, which is not a file."))?;
+        let path =
+            path_of(&uri).ok_or_else(|| format!("The language server wants to change {uri}, which is not a file."))?;
         match files.iter_mut().find(|(known, _)| is_same_path(known, &path)) {
             Some((_, known_edits)) => known_edits.extend(edits),
             None => files.push((path, edits)),
@@ -101,13 +98,7 @@ fn changed_files(edit: WorkspaceEdit) -> Result<Vec<(Url, Vec<LspTextEdit>)>, St
 }
 
 fn convert_file(path: PathBuf, edits: Vec<LspTextEdit>, documents: &SyncedDocuments) -> Result<FileEdits, String> {
-    let text = match documents.text(&path) {
-        Some(text) => text.clone(),
-        None => {
-            let loaded = text_file::load(&path).map_err(|error| format!("{}: {error}.", path.display()))?;
-            Rope::from_str(&loaded.text)
-        }
-    };
+    let text = documents.text_or_file(&path)?;
     let edits = convert_edits(edits, &PositionConverter::new(&text))
         .ok_or_else(|| format!("The changes do not fit the text of {}.", path.display()))?;
     Ok(FileEdits { path, edits })

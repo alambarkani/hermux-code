@@ -1,15 +1,26 @@
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ropey::Rope;
 use serde_json::{Value, json};
 use url::Url;
 
+use crate::editor::text_file;
 use crate::language::OpenDocument;
 use crate::workspace::is_same_path;
 
 pub fn uri_of(path: &Path) -> Result<Url, String> {
     Url::from_file_path(path).map_err(|()| format!("{} is not an absolute path.", path.display()))
+}
+
+/// `None` for places that are not files. Some servers write drive letters in lowercase, which
+/// would look different from the paths in the editor.
+pub fn path_of(uri: &Url) -> Option<PathBuf> {
+    let mut path = uri.to_file_path().ok()?.into_os_string().into_string().ok()?;
+    if path.as_bytes().get(1) == Some(&b':') {
+        path[..1].make_ascii_uppercase();
+    }
+    Some(PathBuf::from(path))
 }
 
 /// The documents as the server knows them.
@@ -79,6 +90,15 @@ impl SyncedDocuments {
         self.find(path).map(|synced| &synced.document.text)
     }
 
+    /// The text of an open document, or else of the file.
+    pub fn text_or_file(&self, path: &Path) -> Result<Rope, String> {
+        if let Some(text) = self.text(path) {
+            return Ok(text.clone());
+        }
+        let loaded = text_file::load(path).map_err(|error| format!("{}: {error}.", path.display()))?;
+        Ok(Rope::from_str(&loaded.text))
+    }
+
     fn find(&self, path: &Path) -> Option<&SyncedDocument> {
         self.synced.iter().find(|synced| is_same_path(&synced.document.path, path))
     }
@@ -129,6 +149,14 @@ mod tests {
             language: "Rust".to_owned(),
             text: Rope::from_str(text),
         }
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn drive_letters_are_written_like_in_the_editor() {
+        let path = |uri: &str| path_of(&Url::parse(uri).unwrap());
+        assert_eq!(path("file:///e:/a%20b.rs").unwrap().to_str(), Some(r"E:\a b.rs"));
+        assert_eq!(path("https://example.com/a.rs"), None);
     }
 
     #[test]

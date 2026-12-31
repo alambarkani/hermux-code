@@ -109,6 +109,7 @@ commands! {
     ChangeLanguage: Window, "View: Change Language Mode", [after_ctrl_k(plain(Key::M))];
     QuickOpen: Always, "Go: Go to File…", [ctrl(Key::P)];
     GoToSymbol: Window, "Go: Go to Symbol in Editor…", [ctrl_shift(Key::O)];
+    GoToDefinition: Editor, "Go: Go to Definition", [plain(Key::F12)];
     GoToLine: Window, "Go: Go to Line…", [ctrl(Key::G)];
     GoToBracket: Editor, "Go: Go to Bracket", [ctrl_shift(Key::Backslash)];
     GoBack: Window, "Go: Back", [alt(Key::ArrowLeft)];

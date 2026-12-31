@@ -138,6 +138,7 @@ impl HermuxApp {
             Command::RenameSymbol => self.start_symbol_rename(),
             Command::ShowSuggestions => self.request_suggestions(),
             Command::ShowParameters => self.request_parameters(),
+            Command::GoToDefinition => self.go_to_definition(),
             Command::ShowExplanation => self.request_explanation(),
             Command::CommandPalette => self.quick_input = Some(QuickInput::anything(">")),
             Command::ShowExplorer => self.show_side_view(SideView::Explorer),

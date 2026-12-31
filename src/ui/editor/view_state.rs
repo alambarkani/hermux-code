@@ -26,6 +26,8 @@ pub struct EditorViewState {
     pub(super) wants_focus: bool,
     pub(super) mouse: MouseSelection,
     pub(super) minimap: MinimapCache,
+    /// Whether names lead to their definition with Ctrl and a click.
+    pub has_definitions: bool,
     /// The sign that was typed last, until somebody reacts to it.
     pub(super) typed: Option<char>,
     /// Text of an input method that is not final yet.

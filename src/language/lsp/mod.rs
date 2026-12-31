@@ -3,6 +3,7 @@
 mod abilities;
 mod code_info;
 mod connection;
+mod definition;
 mod documents;
 mod edits;
 mod messages;
@@ -23,6 +24,7 @@ use crossbeam_channel::{Sender, unbounded};
 use serde_json::Value;
 
 use super::code_info::ParameterHints;
+use super::definition::Definition;
 use super::rename::{RenameReply, RenameRequest};
 use super::reply::Reply;
 use super::suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions, TypingTriggers};
@@ -120,6 +122,10 @@ impl LanguageServer for LspServer {
 
     fn explain(&self, at: CodePosition, reply: Reply<Option<String>>) {
         self.send(Event::Ask(Question::Explain(at, reply)));
+    }
+
+    fn find_definitions(&self, at: CodePosition, reply: Reply<Vec<Definition>>) {
+        self.send(Event::Ask(Question::FindDefinitions(at, reply)));
     }
 
     fn parameter_hints(&self, at: CodePosition, reply: Reply<Option<ParameterHints>>) {

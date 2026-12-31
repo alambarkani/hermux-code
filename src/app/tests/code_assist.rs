@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use eframe::egui::{Key, Modifiers};
+use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2};
 use ropey::Rope;
 use serde_json::{Value, json};
 
@@ -11,6 +11,7 @@ use crate::app::HermuxApp;
 use crate::app::action::Location;
 use crate::app::command::Command;
 use crate::language::code_info::ParameterHints;
+use crate::language::definition::Definition;
 use crate::language::rename::{RenameReply, RenameRequest};
 use crate::language::reply::Reply;
 use crate::language::suggestions::{
@@ -27,6 +28,7 @@ struct FakeAssistant {
     suggestions: Mutex<Vec<(SuggestionRequest, Reply<Suggestions>)>>,
     details: Mutex<Vec<(DetailsRequest, Reply<SuggestionDetails>)>>,
     parameters: Mutex<Vec<(CodePosition, Reply<Option<ParameterHints>>)>>,
+    definitions: Mutex<Vec<(CodePosition, Reply<Vec<Definition>>)>>,
 }
 
 impl LanguageServer for FakeAssistant {
@@ -56,6 +58,10 @@ impl LanguageServer for FakeAssistant {
 
     fn explain(&self, at: CodePosition, reply: Reply<Option<String>>) {
         reply.send(Ok((at.position.line == 0).then(|| "```rust\nfn a()\n```\nExplained".to_owned())));
+    }
+
+    fn find_definitions(&self, at: CodePosition, reply: Reply<Vec<Definition>>) {
+        self.definitions.lock().unwrap().push((at, reply));
     }
 
     fn parameter_hints(&self, at: CodePosition, reply: Reply<Option<ParameterHints>>) {
@@ -273,6 +279,100 @@ fn without_a_language_server_only_explicit_requests_are_answered() {
     assert!(driver.app().notifications.texts().iter().any(|text| text.contains("a language server for Rust")));
 }
 
+fn definition(driver: &Driver, file: &str, line: usize, column: usize) -> Definition {
+    let start = TextPosition { line, column };
+    let end = TextPosition { line, column: column + 1 };
+    Definition { path: driver.path(file), start, end, code: format!("fn in_{line}()") }
+}
+
+fn answer_definitions(driver: &mut Driver, server: &FakeAssistant, definitions: Vec<Definition>) -> TextPosition {
+    let (at, reply) = server.definitions.lock().unwrap().remove(0);
+    reply.send(Ok(definitions));
+    driver.step();
+    at.position
+}
+
+/// The file and the line and column of the cursor.
+fn place(driver: &mut Driver) -> (String, (usize, usize)) {
+    let app = driver.app();
+    let document = &app.buffers.get(app.active_buffer_id().unwrap()).unwrap().document;
+    (document.title(), document.line_and_column(document.primary().head))
+}
+
+/// The middle of the cursor on the screen.
+fn cursor_center(driver: &Driver) -> Pos2 {
+    let ime = driver.harness.output().platform_output.ime.as_ref();
+    ime.expect("the editor has the focus").cursor_rect.center()
+}
+
+fn ctrl_click(driver: &mut Driver, position: Pos2) {
+    driver.harness.hover_at(position);
+    driver.harness.event(Event::ModifiersChanged(Modifiers::COMMAND));
+    driver.step();
+    for pressed in [true, false] {
+        let button = PointerButton::Primary;
+        driver.harness.event(Event::PointerButton { pos: position, button, pressed, modifiers: Modifiers::COMMAND });
+        driver.harness.step();
+    }
+    driver.harness.event(Event::ModifiersChanged(Modifiers::NONE));
+    driver.step();
+}
+
+#[test]
+fn definitions_open_with_a_key_and_the_way_back_is_kept() {
+    let mut driver = Driver::new(&[("a.rs", "b();\n"), ("b.rs", "\n\nfn b() {}\nfn b() {}\n")]);
+    let server = FakeAssistant::install(&mut driver);
+    driver.open("a.rs");
+    press(&mut driver, Key::F12);
+    let found = vec![definition(&driver, "b.rs", 2, 3)];
+    assert_eq!(answer_definitions(&mut driver, &server, found), TextPosition { line: 0, column: 0 });
+    assert_eq!(place(&mut driver), ("b.rs".to_owned(), (2, 3)));
+
+    press(&mut driver, Key::F12);
+    let found = vec![definition(&driver, "b.rs", 2, 3)];
+    answer_definitions(&mut driver, &server, found);
+    assert!(driver.app().notifications.texts().iter().any(|text| text.contains("This is the definition")));
+    driver.press(Modifiers::ALT, Key::ArrowLeft);
+    assert_eq!(place(&mut driver), ("a.rs".to_owned(), (0, 0)));
+
+    press(&mut driver, Key::F12);
+    let found = vec![definition(&driver, "b.rs", 2, 3), definition(&driver, "b.rs", 3, 3)];
+    answer_definitions(&mut driver, &server, found);
+    assert_eq!(place(&mut driver).0, "a.rs", "several definitions are offered as a list");
+    press(&mut driver, Key::ArrowDown);
+    press(&mut driver, Key::Enter);
+    assert_eq!(place(&mut driver), ("b.rs".to_owned(), (3, 3)));
+}
+
+#[test]
+fn a_late_or_missing_definition_does_not_move_the_cursor() {
+    let (mut driver, server) = editing("a b\n\n\n", 0, 0);
+    press(&mut driver, Key::F12);
+    press(&mut driver, Key::ArrowDown);
+    let found = vec![definition(&driver, "a.rs", 2, 0)];
+    answer_definitions(&mut driver, &server, found);
+    assert_eq!(place(&mut driver).1, (1, 0));
+    press(&mut driver, Key::F12);
+    answer_definitions(&mut driver, &server, Vec::new());
+    assert!(driver.app().notifications.texts().iter().any(|text| text.contains("No definition found")));
+}
+
+#[test]
+fn ctrl_and_a_click_ask_for_the_definition_of_a_name() {
+    let (mut driver, server) = editing("name = 123;\n\nend\n", 0, 9);
+    let number = cursor_center(&driver);
+    ctrl_click(&mut driver, number);
+    assert!(server.definitions.lock().unwrap().is_empty(), "numbers have no definition");
+    move_cursor(&mut driver, 0, 2);
+    let name = cursor_center(&driver);
+    move_cursor(&mut driver, 2, 0);
+    ctrl_click(&mut driver, name);
+    let found = vec![definition(&driver, "a.rs", 1, 0)];
+    let asked = answer_definitions(&mut driver, &server, found);
+    assert_eq!((asked.line, (1..=3).contains(&asked.column)), (0, true), "{asked:?}");
+    assert_eq!(place(&mut driver).1, (1, 0));
+}
+
 const SHAPES: &str = "/// A place.\nstruct Point {\n    size: u32,\n}\n\nimpl Point {\n    /// How much it covers.\n    fn area(&self, by: u32, name: &str) -> u32 {\n        self.size * by + name.len() as u32\n    }\n}\n\nfn main() {\n    let point = Point { size: 2 };\n    \n}\n";
 
 #[test]
@@ -332,8 +432,24 @@ fn rust_analyzer_helps_with_writing_code() {
 
     let line = text.lines().position(|line| line.contains("point.area")).unwrap();
     move_cursor(&mut driver, line, 12);
-    let cursor = driver.harness.output().platform_output.ime.as_ref().map(|ime| ime.cursor_rect);
-    driver.harness.hover_at(cursor.expect("the editor has the focus").center());
+    let method = cursor_center(&driver);
+    driver.harness.hover_at(method);
     driver.wait_until("the method under the pointer is explained", |app| app.code_assist.is_explaining());
     screenshot(&mut driver, "explanation");
+
+    driver.harness.event(Event::ModifiersChanged(Modifiers::COMMAND));
+    screenshot(&mut driver, "definition-link");
+    ctrl_click(&mut driver, method);
+    let declared = text.lines().position(|line| line.contains("fn area")).unwrap();
+    driver.wait_until("the method is found", |app| {
+        let document = &app.buffers.iter().next().unwrap().document;
+        document.line_and_column(document.primary().head) == (declared, 7)
+    });
+    move_cursor(&mut driver, 0, 24);
+    press(&mut driver, Key::F12);
+    driver.wait_until("the standard library is opened", |app| app.buffers.iter().count() == 2);
+    let (file, (line, _)) = place(&mut driver);
+    assert_eq!(file, "map.rs");
+    assert!(driver.text().lines().nth(line).unwrap().contains("struct HashMap"));
+    screenshot(&mut driver, "definition");
 }

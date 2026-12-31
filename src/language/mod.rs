@@ -1,6 +1,7 @@
 //! The connection to language servers. The editor has none itself: extensions bring them.
 
 pub mod code_info;
+pub mod definition;
 pub mod lsp;
 pub mod rename;
 pub mod reply;
@@ -15,6 +16,7 @@ use std::sync::Arc;
 use ropey::Rope;
 
 use code_info::ParameterHints;
+use definition::Definition;
 use rename::{RenameReply, RenameRequest};
 use reply::Reply;
 use suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions, TypingTriggers};
@@ -65,6 +67,11 @@ pub trait LanguageServer: Send + Sync {
 
     /// Explains a name in Markdown, or answers `None` if there is nothing to say.
     fn explain(&self, _at: CodePosition, reply: Reply<Option<String>>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Answers with nothing if the name is unknown.
+    fn find_definitions(&self, _at: CodePosition, reply: Reply<Vec<Definition>>) {
         reply.send(Err(NOT_SUPPORTED.to_owned()));
     }
 

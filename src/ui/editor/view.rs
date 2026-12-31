@@ -2,7 +2,7 @@ use std::ops::Range;
 use std::time::Duration;
 
 use eframe::egui::output::IMEOutput;
-use eframe::egui::{Color32, CornerRadius, CursorIcon, Id, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
+use eframe::egui::{Color32, CornerRadius, CursorIcon, Id, Rect, Response, Sense, Stroke, Ui, Vec2, pos2, vec2};
 
 use super::line_layout::{LineLayout, TextMetrics};
 use super::painting::{TextPainter, VisibleLine, gutter};
@@ -11,6 +11,7 @@ use super::view_state::EditorViewState;
 use super::{find_bar, keyboard, minimap};
 use crate::editor::buffer::Buffer;
 use crate::editor::document::Document;
+use crate::editor::movement::is_word_char;
 use crate::git::line_diff::LineMarkerKind;
 use crate::settings::Settings;
 use crate::theme::ColorTheme;
@@ -30,6 +31,8 @@ pub struct EditorResponse {
     pub cursor: Option<Rect>,
     pub char_width: f32,
     pub hovered: Option<HoveredWord>,
+    /// A name was clicked while holding Ctrl.
+    pub is_definition_wanted: bool,
 }
 
 /// The word under the pointer.
@@ -133,14 +136,27 @@ pub fn show(
         find_bar::show(ui, id.with("find"), rect, buffer, state, theme);
     }
     ui.advance_cursor_after_rect(rect);
+    let hovered = hovered_word(&response, buffer, areas.text, state, &lines);
+    let link = hovered.as_ref().filter(|word| state.has_definitions && is_name(buffer, word));
+    let link = link.filter(|_| ui.input(|input| input.modifiers.command_only()));
+    if let Some(link) = link {
+        ui.set_cursor_icon(CursorIcon::PointingHand);
+        let stroke = Stroke::new(1.0, theme.color("editorLink.activeForeground"));
+        ui.painter_at(areas.text).hline(link.rect.x_range(), link.rect.bottom() - 2.0, stroke);
+    }
     EditorResponse {
         has_focus,
         typed: state.typed.take(),
         cursor: cursor_rect.filter(|cursor| areas.text.intersects(*cursor)),
         char_width: metrics.char_width,
-        hovered: hovered_word(&response, buffer, areas.text, state, &lines),
+        is_definition_wanted: link.is_some() && response.clicked(),
+        hovered,
         response,
     }
+}
+
+fn is_name(buffer: &Buffer, word: &HoveredWord) -> bool {
+    buffer.document.char_at(word.range.start).is_some_and(|first| is_word_char(first) && !first.is_numeric())
 }
 
 fn hovered_word(
@@ -355,7 +371,7 @@ fn paint_occurrences(text: &TextPainter, document: &Document) {
         return;
     }
     let wanted = document.slice(selection.range());
-    let is_word = wanted.chars().any(crate::editor::movement::is_word_char);
+    let is_word = wanted.chars().any(is_word_char);
     if is_word && !wanted.contains('\n') {
         text.occurrences(&wanted, &selection.range(), is_whole_word);
     }

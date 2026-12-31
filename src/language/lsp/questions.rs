@@ -5,11 +5,13 @@ use serde_json::{Value, json};
 
 use super::abilities::Abilities;
 use super::code_info::{read_explanation, read_parameter_hints};
+use super::definition::read_definitions;
 use super::documents::SyncedDocuments;
 use super::edits::read_workspace_edit;
 use super::positions::PositionConverter;
 use super::suggestions::{read_details, read_suggestions};
 use crate::language::code_info::ParameterHints;
+use crate::language::definition::Definition;
 use crate::language::rename::{RenameReply, RenameRequest};
 use crate::language::reply::Reply;
 use crate::language::suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions};
@@ -24,6 +26,7 @@ pub enum Question {
     Suggest(SuggestionRequest, Reply<Suggestions>),
     DescribeSuggestion(DetailsRequest, Reply<SuggestionDetails>),
     Explain(CodePosition, Reply<Option<String>>),
+    FindDefinitions(CodePosition, Reply<Vec<Definition>>),
     ParameterHints(CodePosition, Reply<Option<ParameterHints>>),
 }
 
@@ -37,7 +40,7 @@ pub struct AskedQuestion {
 impl Question {
     /// Whether to wait for a server that is still starting. Other answers would come too late.
     pub fn is_worth_waiting(&self) -> bool {
-        matches!(self, Self::Rename(..))
+        matches!(self, Self::Rename(..) | Self::FindDefinitions(..))
     }
 
     pub fn refuse(self, reason: &str) {
@@ -47,6 +50,7 @@ impl Question {
             Self::Suggest(_, reply) => reply.send(Err(reason)),
             Self::DescribeSuggestion(_, reply) => reply.send(Err(reason)),
             Self::Explain(_, reply) => reply.send(Err(reason)),
+            Self::FindDefinitions(_, reply) => reply.send(Err(reason)),
             Self::ParameterHints(_, reply) => reply.send(Err(reason)),
         }
     }
@@ -60,6 +64,9 @@ impl Question {
                 (abilities.can_describe_suggestions, "This language server has no more details.")
             }
             Self::Explain(..) => (abilities.can_explain, "This language server explains nothing."),
+            Self::FindDefinitions(..) => {
+                (abilities.can_find_definitions, "This language server does not find definitions.")
+            }
             Self::ParameterHints(..) => {
                 (abilities.can_hint_parameters, "This language server does not know about parameters.")
             }
@@ -73,6 +80,7 @@ impl Question {
             Self::Suggest(..) => "textDocument/completion",
             Self::DescribeSuggestion(..) => "completionItem/resolve",
             Self::Explain(..) => "textDocument/hover",
+            Self::FindDefinitions(..) => "textDocument/definition",
             Self::ParameterHints(..) => "textDocument/signatureHelp",
         }
     }
@@ -98,7 +106,9 @@ impl Question {
                 Some(parameters)
             }
             Self::DescribeSuggestion(request, _) => Some(request.handle.clone()),
-            Self::Explain(place, _) | Self::ParameterHints(place, _) => at(&place.path, place.position),
+            Self::Explain(place, _) | Self::FindDefinitions(place, _) | Self::ParameterHints(place, _) => {
+                at(&place.path, place.position)
+            }
         }
     }
 
@@ -107,7 +117,9 @@ impl Question {
             Self::Rename(request, _) => &request.path,
             Self::Suggest(request, _) => &request.at.path,
             Self::DescribeSuggestion(request, _) => &request.path,
-            Self::Explain(place, _) | Self::ParameterHints(place, _) => &place.path,
+            Self::Explain(place, _) | Self::FindDefinitions(place, _) | Self::ParameterHints(place, _) => {
+                &place.path
+            }
         };
         let text = documents.text(path).cloned().unwrap_or_default();
         AskedQuestion { question: self, text }
@@ -128,6 +140,9 @@ impl AskedQuestion {
                 reply.send(result.and_then(|answer| read_details(answer, &PositionConverter::new(&text))));
             }
             Question::Explain(_, reply) => reply.send(result.map(|answer| read_explanation(&answer))),
+            Question::FindDefinitions(_, reply) => {
+                reply.send(result.map(|answer| read_definitions(answer, documents)));
+            }
             Question::ParameterHints(_, reply) => reply.send(result.map(|answer| read_parameter_hints(&answer))),
         }
     }
