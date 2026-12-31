@@ -46,13 +46,16 @@ impl BufferStore {
             return Ok(id);
         }
         let loaded = text_file::load(path)?;
-        let document = Document::from_loaded(path.to_path_buf(), loaded);
+        Ok(self.add_file(Document::from_loaded(path.to_path_buf(), loaded), theme, settings))
+    }
+
+    pub fn add_file(&mut self, document: Document, theme: &Arc<CodeTheme>, settings: &Settings) -> BufferId {
         let indentation = if settings.detect_indentation {
             Indentation::detect(&document, settings.indentation())
         } else {
             settings.indentation()
         };
-        Ok(self.add(document, theme, indentation))
+        self.add(document, theme, indentation)
     }
 
     /// Adds an empty document with the lowest free number in its name.

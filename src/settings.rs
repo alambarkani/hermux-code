@@ -5,6 +5,7 @@ use anyhow::Result;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::atomic_file;
 use crate::docking::PanelPlacement;
 use crate::editor::editing::Indentation;
 use crate::extensions::settings::ExtensionSettings;
@@ -131,6 +132,14 @@ impl ConfigStore {
         self.folder.join("extension-settings.json")
     }
 
+    pub fn backups_folder(&self) -> PathBuf {
+        self.folder.join("backups")
+    }
+
+    pub fn crash_log_path(&self) -> PathBuf {
+        self.folder.join("crash.log")
+    }
+
     fn session_path(&self) -> PathBuf {
         self.folder.join("session.json")
     }
@@ -141,7 +150,8 @@ impl ConfigStore {
             Ok(settings) => (settings.unwrap_or_default().clamped(), None),
             Err(error) => (
                 Settings::default(),
-                Some(format!("Your settings file could not be read, so defaults are used: {error}")),
+                Some(format!("Your settings file could not be read, so defaults are used. Changing a setting \
+                     keeps your file as settings.broken.json. {error}")),
             ),
         }
     }
@@ -173,9 +183,12 @@ impl ConfigStore {
         self.write_json(&self.session_path(), session)
     }
 
-    fn write_json(&self, path: &Path, value: &impl Serialize) -> Result<()> {
+    fn write_json<T: Serialize + DeserializeOwned>(&self, path: &Path, value: &T) -> Result<()> {
         fs::create_dir_all(&self.folder)?;
-        fs::write(path, serde_json::to_string_pretty(value)?)?;
+        if read_json::<T>(path).is_err() {
+            fs::copy(path, path.with_extension("broken.json"))?;
+        }
+        atomic_file::replace(path, &serde_json::to_vec_pretty(value)?)?;
         Ok(())
     }
 }
@@ -211,6 +224,9 @@ mod tests {
         assert_eq!((partial.tab_size, partial.editor_font_size, error), (8, 60.0, None));
         fs::write(store.settings_path(), "{").unwrap();
         assert!(store.load_settings().1.is_some());
+        store.save_settings(&Settings::default()).unwrap();
+        assert_eq!(store.load_settings(), (Settings::default(), None));
+        assert_eq!(fs::read_to_string(folder.path().join("config/settings.broken.json")).unwrap(), "{");
     }
 
     #[test]

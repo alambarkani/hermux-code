@@ -2,11 +2,15 @@ use std::path::Path;
 use std::time::SystemTime;
 use std::{fs, io};
 
+use serde::{Deserialize, Serialize};
+
+use crate::atomic_file;
+
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const BINARY_PROBE_BYTES: usize = 8192;
 const UTF8_BOM: &str = "\u{feff}";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineEnding {
     Lf,
     CrLf,
@@ -26,7 +30,7 @@ impl LineEnding {
 }
 
 /// How a file's text was stored on disk, so saving does not rewrite untouched parts of it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileFormat {
     pub line_ending: LineEnding,
     pub has_bom: bool,
@@ -86,23 +90,12 @@ pub fn load(path: &Path) -> Result<LoadedText, LoadError> {
     })
 }
 
-/// Writes through a temporary file so a failed save cannot truncate the original.
 pub fn save(path: &Path, text: &str, format: FileFormat) -> io::Result<Option<SystemTime>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
     let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut temporary_name = target.file_name().unwrap_or_default().to_os_string();
-    temporary_name.push(".hermux-tmp");
-    let temporary = target.with_file_name(temporary_name);
-    fs::write(&temporary, encode(text, format))?;
-    if let Ok(metadata) = fs::metadata(&target) {
-        fs::set_permissions(&temporary, metadata.permissions())?;
-    }
-    if let Err(error) = fs::rename(&temporary, &target) {
-        let _ = fs::remove_file(&temporary);
-        return Err(error);
-    }
+    atomic_file::replace(&target, encode(text, format).as_bytes())?;
     Ok(fs::metadata(&target)?.modified().ok())
 }
 

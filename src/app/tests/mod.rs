@@ -4,6 +4,7 @@ mod editing;
 mod extensions;
 mod files;
 mod problems;
+mod recovery;
 mod renaming;
 mod screenshots;
 mod source_control;

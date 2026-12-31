@@ -139,6 +139,7 @@ commands! {
     OpenExtensionsFolder: Window, "Extensions: Open Extensions Folder", [];
     ReloadExtensions: Window, "Extensions: Reload Extensions", [];
     CheckForUpdates: Window, "Help: Check for Updates…", [];
+    OpenCrashLog: Window, "Help: Open Crash Log", [];
     ShowAbout: Window, "Help: About", [];
 }
 

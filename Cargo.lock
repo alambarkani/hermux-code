@@ -1882,6 +1882,7 @@ dependencies = [
  "grep-regex",
  "grep-searcher",
  "ignore",
+ "jiff",
  "minisign",
  "minisign-verify",
  "notify",

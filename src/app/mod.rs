@@ -15,6 +15,7 @@ mod layout;
 mod navigation;
 mod open_folder;
 mod problems;
+mod recovery;
 mod shortcut;
 mod symbol_rename;
 mod update_handler;
@@ -45,6 +46,7 @@ use crate::extensions::background_program::BackgroundPrograms;
 use crate::extensions::marketplace::Marketplace;
 use crate::extensions::settings::ExtensionSettings;
 use crate::language::LanguageServers;
+use crate::recovery::UnsavedWork;
 use crate::settings::{ConfigStore, Session, Settings};
 use crate::theme::ColorTheme;
 use crate::ui::activity_bar::SideView;
@@ -83,6 +85,7 @@ pub struct HermuxApp {
     groups: EditorGroups,
     history: NavigationHistory,
     closed_files: Vec<PathBuf>,
+    unsaved_work: UnsavedWork,
 
     side_view: SideView,
     is_sidebar_visible: bool,
@@ -124,6 +127,7 @@ impl HermuxApp {
                 let context = context.clone();
                 move || context.request_repaint()
             }),
+            unsaved_work: UnsavedWork::new(config.backups_folder()),
             config,
             settings,
             theme,
@@ -177,6 +181,7 @@ impl HermuxApp {
         } else {
             app.open_paths(paths);
         }
+        app.restore_unsaved_work();
         app
     }
 
@@ -259,6 +264,7 @@ impl eframe::App for HermuxApp {
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.save_session();
+        self.finish_backups();
         if self.after_quitting == AfterQuitting::Restart {
             self.start_again();
         }

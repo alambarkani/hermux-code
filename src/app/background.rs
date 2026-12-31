@@ -51,6 +51,7 @@ impl HermuxApp {
         self.update_diffs();
         self.pin_edited_previews();
         self.auto_save();
+        self.back_up_unsaved_work();
         if self.session_saved_at.elapsed() > SESSION_SAVE_INTERVAL {
             self.save_session();
         }

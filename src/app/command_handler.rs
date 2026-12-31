@@ -224,6 +224,7 @@ impl HermuxApp {
             Command::OpenExtensionsFolder => self.open_extensions_folder(),
             Command::ReloadExtensions => self.reload_extensions(),
             Command::CheckForUpdates => self.check_for_updates(),
+            Command::OpenCrashLog => self.open_crash_log(),
             Command::ShowAbout => self.show_about(),
             Command::GitInitialize
             | Command::GitRefresh
@@ -435,6 +436,15 @@ impl HermuxApp {
             self.change_settings(self.settings.clone());
         }
         self.open_file(&path, None, false);
+    }
+
+    fn open_crash_log(&mut self) {
+        let path = self.config.crash_log_path();
+        if path.exists() {
+            self.open_file(&path, None, false);
+        } else {
+            self.notifications.info("No crashes have been recorded.");
+        }
     }
 
     fn choose_theme(&mut self) {

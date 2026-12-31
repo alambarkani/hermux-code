@@ -11,6 +11,7 @@ use tempfile::TempDir;
 use crate::app::HermuxApp;
 use crate::app::command::Command;
 use crate::extensions::marketplace::tests::{marketplace_for, published};
+use crate::recovery::UnsavedWork;
 use crate::settings::ConfigStore;
 
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -44,6 +45,16 @@ impl Driver {
     /// Closes the application and starts it again with the same configuration.
     pub fn restart(&mut self) {
         self.harness.state_mut().save_session();
+        self.harness = start(self.config.path(), Vec::new());
+        self.step();
+    }
+
+    /// Starts the application again without closing it first.
+    pub fn crash(&mut self) {
+        let app = self.harness.state_mut();
+        app.save_session();
+        // Dropping it releases its lock like the end of the process would.
+        app.unsaved_work = UnsavedWork::new(self.config.path().join("elsewhere"));
         self.harness = start(self.config.path(), Vec::new());
         self.step();
     }

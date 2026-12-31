@@ -132,8 +132,13 @@ impl Document {
     pub fn set_line_ending(&mut self, line_ending: LineEnding) {
         if self.format.line_ending != line_ending {
             self.format.line_ending = line_ending;
-            self.saved_group = None;
+            self.mark_unsaved();
         }
+    }
+
+    /// Makes the document count as changed, whatever is undone.
+    pub fn mark_unsaved(&mut self) {
+        self.saved_group = None;
     }
 
     /// Changes whenever the text changes.

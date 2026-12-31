@@ -24,10 +24,15 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - Git: changes, staging, commits, branches, pull, push, change markers and side-by-side comparison
 - [Extensions](docs/extensions.md) that connect language servers, used for errors and warnings in the code (`F8`, `Ctrl+Shift+M`), suggestions while typing (`Ctrl+Space`), parameter hints, explanations under the pointer, going to definitions (`F12` or `Ctrl` and a click), colors by meaning and renaming symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
+- Unsaved edits, also in files without a name, come back after a crash
 
 It has no debugger or notebooks, and comes without any language servers.
 
-Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_CONFIG_DIR` to use another folder.
+Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_CONFIG_DIR` to use another folder. It also has:
+
+- `backups`: copies of unsaved edits, written every two seconds and deleted once they are saved or discarded. If restored edits ever keep the editor from starting, move this folder away.
+- `crash.log`: why the editor crashed, also under **Help: Open Crash Log**. Error messages can contain parts of your text. The file stays on your computer.
+- `settings.broken.json`: your settings file, if it could not be read when a setting was changed.
 
 ## Code
 
@@ -38,6 +43,7 @@ Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_
 | `src/editor` | Text, cursors, undo, search and syntax highlighting, without any drawing |
 | `src/extensions` | Reads the manifests of installed extensions, and installs new ones from the marketplace |
 | `src/http` | What the updater and the marketplace need for downloads |
+| `src/recovery` | Backups of unsaved edits, and finding those that a crash left behind |
 | `src/language` | What language servers have to provide, and the protocol client in `lsp` |
 | `src/updater` | Finds, downloads and installs new versions |
 | `src/ui` | Everything that is drawn |
