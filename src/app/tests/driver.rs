@@ -50,15 +50,24 @@ impl Driver {
 
     /// Adds an extension with this manifest to the configuration.
     pub fn install_extension(&mut self, name: &str, manifest: &str) {
+        self.write_extension(name, manifest);
+        self.run(Command::ReloadExtensions);
+    }
+
+    /// Like somebody else would, so the application does not know yet.
+    pub fn write_extension(&self, name: &str, manifest: &str) {
         let folder = self.config.path().join("extensions").join(name);
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("extension.ron"), manifest).unwrap();
-        self.run(Command::ReloadExtensions);
     }
 
     /// Replaces the marketplace with one that only has this extension.
     pub fn offer_extension(&mut self, id: &str, version: &str, manifest: &str) {
-        let files = published(id, version, &[("extension.ron", manifest)]);
+        self.offer_extension_files(id, version, &[("extension.ron", manifest)]);
+    }
+
+    pub fn offer_extension_files(&mut self, id: &str, version: &str, files: &[(&str, &str)]) {
+        let files = published(id, version, files);
         let folder = self.config.path().join("extensions");
         self.app().marketplace = marketplace_for(&folder, files, || {});
     }
@@ -96,6 +105,15 @@ impl Driver {
         self.step();
     }
 
+    pub fn wait_for_label(&mut self, label: &str) {
+        let started = Instant::now();
+        while !self.has_label(label) {
+            assert!(started.elapsed() < TIMEOUT, "timed out waiting for {label}");
+            std::thread::sleep(Duration::from_millis(10));
+            self.step();
+        }
+    }
+
     pub fn run(&mut self, command: Command) {
         self.app().run(command);
         self.step();
@@ -121,6 +139,12 @@ impl Driver {
 
     pub fn click(&mut self, label: &str) {
         self.harness.get_by_label(label).click();
+        self.step();
+    }
+
+    /// For labels that also exist further up in the window.
+    pub fn click_last(&mut self, label: &str) {
+        self.harness.get_all_by_label(label).last().unwrap().click();
         self.step();
     }
 

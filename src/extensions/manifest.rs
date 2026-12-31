@@ -2,12 +2,13 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use anyhow::{Result, bail};
+use anyhow::{Error, Result, bail};
 use semver::Version;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use super::background_program::ProgramConfig;
+use super::settings::SettingDefinition;
 use super::{Extension, is_link};
 use crate::editor::highlighter::syntax_names;
 use crate::language::lsp::ServerConfig;
@@ -23,6 +24,8 @@ struct Manifest {
     language_servers: Vec<ServerManifest>,
     #[serde(default)]
     background_programs: Vec<ProgramManifest>,
+    #[serde(default)]
+    settings: Vec<SettingDefinition>,
 }
 
 #[derive(Deserialize)]
@@ -61,6 +64,9 @@ pub fn load(path: &Path) -> Result<Extension> {
             bail!("unknown language \"{language}\". Use the names shown by \"Change Language Mode\".");
         }
     }
+    for setting in &manifest.settings {
+        setting.check().map_err(Error::msg)?;
+    }
     let folder = path.parent().unwrap_or(Path::new(""));
     let language_servers = manifest
         .language_servers
@@ -92,5 +98,6 @@ pub fn load(path: &Path) -> Result<Extension> {
         manifest_path: path.to_path_buf(),
         language_servers,
         background_programs,
+        settings: manifest.settings,
     })
 }

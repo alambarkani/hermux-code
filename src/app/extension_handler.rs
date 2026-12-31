@@ -1,14 +1,17 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use serde_json::Value;
+
 use super::HermuxApp;
 use super::action::Action;
 use crate::extensions::background_program::BackgroundPrograms;
-use crate::extensions::load_extensions;
+use crate::extensions::{has_extension, load_extensions};
 use crate::extensions::marketplace::MarketplaceEvent;
 use crate::language::LanguageServers;
 use crate::language::lsp::LspServer;
 use crate::ui::dialog::{Dialog, DialogChoice};
+use crate::ui::extension_page::ExtensionSection;
 
 impl HermuxApp {
     pub(super) fn load_extensions(&mut self) {
@@ -17,14 +20,22 @@ impl HermuxApp {
             let name = broken.folder_name();
             self.notifications.error(format!("The extension {name} could not be loaded: {}", broken.error));
         }
+        let (settings, settings_error) = self.config.load_extension_settings();
+        self.extension_settings = settings;
+        if let Some(error) = settings_error {
+            self.notifications.error(error);
+        }
+        for page in self.groups.extension_pages() {
+            page.forget_documents();
+        }
         self.start_language_servers();
         self.start_background_programs();
     }
 
     fn start_background_programs(&mut self) {
-        let programs = self.extensions.extensions.iter().flat_map(|extension| &extension.background_programs);
+        let programs = self.extensions.extensions.iter().flat_map(|extension| extension.configured_programs(&self.extension_settings));
         let context = self.context.clone();
-        self.background_programs = BackgroundPrograms::start(programs.cloned().collect(), move || context.request_repaint());
+        self.background_programs = BackgroundPrograms::start(programs.collect(), move || context.request_repaint());
     }
 
     pub(super) fn reload_extensions(&mut self) {
@@ -65,7 +76,63 @@ impl HermuxApp {
         }
     }
 
+    pub(super) fn open_extension(&mut self, id: &str, section: ExtensionSection) {
+        self.notice_extension_installed_elsewhere(id);
+        let installed = self.extensions.find(id).map(|extension| &extension.name);
+        let Some(name) = installed.or_else(|| self.marketplace.find(id).map(|listed| &listed.name)).cloned() else {
+            return;
+        };
+        if let Some(released) = self.groups.show_extension(id, &name, section) {
+            self.release_buffer(released);
+        }
+    }
+
+    pub(super) fn change_extension_setting(&mut self, id: &str, key: &str, value: Value) {
+        let settings = self.extensions.find(id).map(|extension| &extension.settings);
+        if let Some(definition) = settings.and_then(|settings| settings.iter().find(|setting| setting.key == key)) {
+            self.extension_settings.set(id, definition, value);
+            self.apply_extension_settings(id);
+        }
+    }
+
+    pub(super) fn reset_extension_settings(&mut self, id: &str) {
+        self.extension_settings.reset(id);
+        self.apply_extension_settings(id);
+    }
+
+    /// Programs only receive their settings when they start.
+    fn apply_extension_settings(&mut self, id: &str) {
+        if let Err(error) = self.config.save_extension_settings(&self.extension_settings) {
+            self.notifications.error(format!("The settings of extensions could not be saved: {error}"));
+        }
+        let Some(extension) = self.extensions.find(id) else {
+            return;
+        };
+        let (has_servers, has_programs) =
+            (!extension.language_servers.is_empty(), !extension.background_programs.is_empty());
+        if has_servers {
+            self.start_language_servers();
+        }
+        if has_programs {
+            self.start_background_programs();
+        }
+    }
+
+    /// Another window or the user may have added the extension since the folder was read.
+    /// Returns whether that was the case.
+    fn notice_extension_installed_elsewhere(&mut self, id: &str) -> bool {
+        let is_new = !self.extensions.contains(id) && has_extension(&self.config.extensions_folder(), id);
+        if is_new {
+            self.load_extensions();
+        }
+        is_new
+    }
+
     pub(super) fn ask_to_install_extension(&mut self, id: &str) {
+        if self.notice_extension_installed_elsewhere(id) {
+            self.notifications.info("This extension is already installed.");
+            return;
+        }
         let Some(extension) = self.marketplace.find(id) else {
             return;
         };
@@ -122,8 +189,8 @@ impl HermuxApp {
     pub(super) fn start_language_servers(&mut self) {
         let root = self.root().map(Path::to_path_buf);
         let mut servers = LanguageServers::default();
-        for config in self.extensions.extensions.iter().flat_map(|extension| &extension.language_servers) {
-            servers.register(Arc::new(LspServer::new(config.clone(), root.clone())));
+        for config in self.extensions.extensions.iter().flat_map(|extension| extension.configured_servers(&self.extension_settings)) {
+            servers.register(Arc::new(LspServer::new(config, root.clone())));
         }
         self.stop_language_servers();
         self.language_servers = servers;

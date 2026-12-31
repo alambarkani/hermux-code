@@ -1,8 +1,10 @@
 //! Extensions are folders with an `extension.ron`, which says what they add to the editor.
 
 pub mod background_program;
+pub mod documents;
 mod manifest;
 pub mod marketplace;
+pub mod settings;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,6 +13,7 @@ use semver::Version;
 
 use crate::language::lsp::ServerConfig;
 use background_program::ProgramConfig;
+use settings::{ExtensionSettings, SettingDefinition};
 
 const MANIFEST_NAME: &str = "extension.ron";
 
@@ -26,6 +29,7 @@ pub struct Extension {
     pub is_linked: bool,
     pub language_servers: Vec<ServerConfig>,
     pub background_programs: Vec<ProgramConfig>,
+    pub settings: Vec<SettingDefinition>,
 }
 
 impl Extension {
@@ -36,6 +40,24 @@ impl Extension {
     /// The same as the id in the marketplace.
     pub fn folder_name(&self) -> String {
         folder_name(&self.manifest_path)
+    }
+
+    /// The language servers with the settings of the user.
+    pub fn configured_servers(&self, settings: &ExtensionSettings) -> Vec<ServerConfig> {
+        let configure = |server: &ServerConfig| ServerConfig {
+            settings: settings.apply(&self.folder_name(), &self.settings, &server.settings),
+            ..server.clone()
+        };
+        self.language_servers.iter().map(configure).collect()
+    }
+
+    /// The background programs with the settings of the user.
+    pub fn configured_programs(&self, settings: &ExtensionSettings) -> Vec<ProgramConfig> {
+        let configure = |program: &ProgramConfig| ProgramConfig {
+            settings: settings.apply(&self.folder_name(), &self.settings, &program.settings),
+            ..program.clone()
+        };
+        self.background_programs.iter().map(configure).collect()
     }
 }
 
@@ -82,6 +104,11 @@ impl LoadedExtensions {
     pub fn contains(&self, folder_name: &str) -> bool {
         self.find(folder_name).is_some() || self.broken.iter().any(|broken| broken.folder_name() == folder_name)
     }
+}
+
+/// Whether the extensions folder has an extension with this folder name, even a broken one.
+pub fn has_extension(extensions_folder: &Path, folder_name: &str) -> bool {
+    extensions_folder.join(folder_name).join(MANIFEST_NAME).is_file()
 }
 
 /// Loads every extension in alphabetical order of their folders. A missing folder has none.

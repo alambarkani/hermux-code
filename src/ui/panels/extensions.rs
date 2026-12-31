@@ -1,34 +1,33 @@
-use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use eframe::egui::{ScrollArea, Ui};
 
 use super::{header, hint, row_buttons};
 use crate::app::action::Action;
 use crate::app::command::Command;
-use crate::extensions::background_program::ProgramConfig;
 use crate::extensions::marketplace::{ListedExtension, Marketplace};
 use crate::extensions::{BrokenExtension, Extension, LoadedExtensions};
-use crate::language::lsp::ServerConfig;
 use crate::theme::ColorTheme;
+use crate::ui::extension_page::ExtensionSection;
 use crate::ui::icons;
 use crate::ui::widgets::{ListRow, icon_button};
 
-/// Lists the installed extensions with what they add to the editor, and those of the marketplace.
+/// Lists the installed extensions and those of the marketplace.
 #[derive(Default)]
 pub struct ExtensionsPanel {
-    collapsed: HashSet<PathBuf>,
     is_installed_collapsed: bool,
     is_marketplace_collapsed: bool,
 }
 
 impl ExtensionsPanel {
+    /// `shown` is the extension that the active tab is about.
     pub fn show(
         &mut self,
         ui: &mut Ui,
         theme: &ColorTheme,
         installed: &LoadedExtensions,
         marketplace: &Marketplace,
+        shown: Option<&str>,
         actions: &mut Vec<Action>,
     ) {
         header(ui, theme, "Extensions", |ui| {
@@ -46,8 +45,8 @@ impl ExtensionsPanel {
             .id_salt("extension-rows")
             .auto_shrink(false)
             .show(ui, |ui| {
-                self.show_installed(ui, theme, installed, marketplace, actions);
-                self.show_marketplace(ui, theme, installed, marketplace, actions);
+                self.show_installed(ui, theme, installed, marketplace, shown, actions);
+                self.show_marketplace(ui, theme, installed, marketplace, shown, actions);
             });
     }
 
@@ -57,6 +56,7 @@ impl ExtensionsPanel {
         theme: &ColorTheme,
         installed: &LoadedExtensions,
         marketplace: &Marketplace,
+        shown: Option<&str>,
         actions: &mut Vec<Action>,
     ) {
         let count = installed.extensions.len() + installed.broken.len();
@@ -70,7 +70,8 @@ impl ExtensionsPanel {
             show_broken(ui, theme, broken, actions);
         }
         for extension in &installed.extensions {
-            self.show_extension(ui, theme, extension, marketplace.update_for(extension), actions);
+            let is_shown = shown == Some(extension.folder_name().as_str());
+            show_extension(ui, theme, extension, marketplace.update_for(extension), is_shown, actions);
         }
     }
 
@@ -80,6 +81,7 @@ impl ExtensionsPanel {
         theme: &ColorTheme,
         installed: &LoadedExtensions,
         marketplace: &Marketplace,
+        shown: Option<&str>,
         actions: &mut Vec<Action>,
     ) {
         let available: Vec<&ListedExtension> = marketplace.not_installed(|id| installed.contains(id)).collect();
@@ -96,88 +98,59 @@ impl ExtensionsPanel {
             section_hint(ui, theme, if is_loading { "Loading…" } else { "There are no further extensions." });
         }
         for extension in available {
-            show_available(ui, theme, extension, actions);
-        }
-    }
-
-    fn show_extension(
-        &mut self,
-        ui: &mut Ui,
-        theme: &ColorTheme,
-        extension: &Extension,
-        update: Option<&ListedExtension>,
-        actions: &mut Vec<Action>,
-    ) {
-        let is_expanded = !self.collapsed.contains(&extension.manifest_path);
-        let detail = match update {
-            Some(update) => format!("Update to {} available", update.version),
-            None => extension.description.clone(),
-        };
-        let row = ListRow::new(&extension.name, theme.color("sideBar.foreground"))
-            .arrow(is_expanded)
-            .icon(icons::EXTENSIONS, theme.color("icon.foreground"))
-            .detail(&detail)
-            .depth(1)
-            .actions(if update.is_some() { 4 } else { 3 })
-            .show(ui, theme);
-        if row.response.contains_pointer() {
-            let mut buttons = row_buttons(ui, row.actions_rect);
-            if let Some(update) = update {
-                let label = format!("Update to {}", update.version);
-                if icon_button(&mut buttons, theme, icons::CLOUD_DOWNLOAD, &label).clicked() {
-                    actions.push(Action::InstallExtension(update.id.clone()));
-                }
-            }
-            if icon_button(&mut buttons, theme, icons::GO_TO_FILE, "Open Manifest").clicked() {
-                actions.push(open_manifest(&extension.manifest_path));
-            }
-            if icon_button(&mut buttons, theme, icons::FOLDER_OPENED, "Reveal in File Explorer").clicked() {
-                actions.push(Action::RevealInFileManager(extension.manifest_path.clone()));
-            }
-            if icon_button(&mut buttons, theme, icons::TRASH, "Uninstall").clicked() {
-                actions.push(Action::UninstallExtension(extension.folder_name()));
-            }
-        }
-        if row.response.clicked() {
-            if is_expanded {
-                self.collapsed.insert(extension.manifest_path.clone());
-            } else {
-                self.collapsed.remove(&extension.manifest_path);
-            }
-        }
-        if !extension.description.is_empty() {
-            row.response.on_hover_text(&extension.description);
-        }
-        if is_expanded {
-            for server in &extension.language_servers {
-                show_server(ui, theme, server);
-            }
-            for program in &extension.background_programs {
-                show_program(ui, theme, program);
-            }
+            show_available(ui, theme, extension, shown == Some(extension.id.as_str()), actions);
         }
     }
 }
 
-fn show_server(ui: &mut Ui, theme: &ColorTheme, server: &ServerConfig) {
-    let mut languages: Vec<&str> = server.languages.keys().map(String::as_str).collect();
-    languages.sort_unstable();
-    let languages = languages.join(", ");
-    ListRow::new(&server.command, theme.color("sideBar.foreground"))
-        .depth(6)
-        .detail(&languages)
-        .show(ui, theme)
-        .response
-        .on_hover_text(format!("Language server for {languages}"));
-}
-
-fn show_program(ui: &mut Ui, theme: &ColorTheme, program: &ProgramConfig) {
-    ListRow::new(&program.command, theme.color("sideBar.foreground"))
-        .depth(6)
-        .detail("Runs in the background")
-        .show(ui, theme)
-        .response
-        .on_hover_text("Runs in the background and hears which file is active");
+fn show_extension(
+    ui: &mut Ui,
+    theme: &ColorTheme,
+    extension: &Extension,
+    update: Option<&ListedExtension>,
+    is_shown: bool,
+    actions: &mut Vec<Action>,
+) {
+    let id = extension.folder_name();
+    let detail = match update {
+        Some(update) => format!("Update to {} available", update.version),
+        None => extension.description.clone(),
+    };
+    let has_settings = !extension.settings.is_empty();
+    let row = ListRow::new(&extension.name, theme.color("sideBar.foreground"))
+        .icon(icons::EXTENSIONS, theme.color("icon.foreground"))
+        .detail(&detail)
+        .depth(1)
+        .selected(is_shown)
+        .actions(3 + usize::from(update.is_some()) + usize::from(has_settings))
+        .show(ui, theme);
+    if row.response.contains_pointer() {
+        let mut buttons = row_buttons(ui, row.actions_rect);
+        if let Some(update) = update {
+            let label = format!("Update to {}", update.version);
+            if icon_button(&mut buttons, theme, icons::CLOUD_DOWNLOAD, &label).clicked() {
+                actions.push(Action::InstallExtension(update.id.clone()));
+            }
+        }
+        if has_settings && icon_button(&mut buttons, theme, icons::SETTINGS, "Extension Settings").clicked() {
+            actions.push(Action::OpenExtension { id: id.clone(), section: ExtensionSection::Settings });
+        }
+        if icon_button(&mut buttons, theme, icons::GO_TO_FILE, "Open Manifest").clicked() {
+            actions.push(open_manifest(&extension.manifest_path));
+        }
+        if icon_button(&mut buttons, theme, icons::FOLDER_OPENED, "Reveal in File Explorer").clicked() {
+            actions.push(Action::RevealInFileManager(extension.manifest_path.clone()));
+        }
+        if icon_button(&mut buttons, theme, icons::TRASH, "Uninstall").clicked() {
+            actions.push(Action::UninstallExtension(id.clone()));
+        }
+    }
+    if row.response.clicked() {
+        actions.push(Action::OpenExtension { id, section: ExtensionSection::Details });
+    }
+    if !extension.description.is_empty() {
+        row.response.on_hover_text(&extension.description);
+    }
 }
 
 fn show_broken(ui: &mut Ui, theme: &ColorTheme, broken: &BrokenExtension, actions: &mut Vec<Action>) {
@@ -192,20 +165,22 @@ fn show_broken(ui: &mut Ui, theme: &ColorTheme, broken: &BrokenExtension, action
     row.response.on_hover_text(&broken.error);
 }
 
-fn show_available(ui: &mut Ui, theme: &ColorTheme, extension: &ListedExtension, actions: &mut Vec<Action>) {
+fn show_available(ui: &mut Ui, theme: &ColorTheme, extension: &ListedExtension, is_shown: bool, actions: &mut Vec<Action>) {
     let row = ListRow::new(&extension.name, theme.color("sideBar.foreground"))
         .depth(1)
         .icon(icons::EXTENSIONS, theme.color("icon.foreground"))
         .detail(&extension.description)
         .actions(1)
+        .selected(is_shown)
         .show(ui, theme);
-    let mut is_requested = row.response.clicked();
     if row.response.contains_pointer() {
         let mut buttons = row_buttons(ui, row.actions_rect);
-        is_requested |= icon_button(&mut buttons, theme, icons::CLOUD_DOWNLOAD, "Install").clicked();
+        if icon_button(&mut buttons, theme, icons::CLOUD_DOWNLOAD, "Install").clicked() {
+            actions.push(Action::AskToInstallExtension(extension.id.clone()));
+        }
     }
-    if is_requested {
-        actions.push(Action::AskToInstallExtension(extension.id.clone()));
+    if row.response.clicked() {
+        actions.push(Action::OpenExtension { id: extension.id.clone(), section: ExtensionSection::Details });
     }
     row.response.on_hover_text(format!("{} {}\n{}", extension.name, extension.version, extension.description));
 }

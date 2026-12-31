@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::docking::PanelPlacement;
 use crate::editor::editing::Indentation;
+use crate::extensions::settings::ExtensionSettings;
 use crate::theme::ThemeKind;
 
 const CONFIG_FOLDER_VARIABLE: &str = "HERMUX_CONFIG_DIR";
@@ -126,6 +127,10 @@ impl ConfigStore {
         self.folder.join("extensions")
     }
 
+    fn extension_settings_path(&self) -> PathBuf {
+        self.folder.join("extension-settings.json")
+    }
+
     fn session_path(&self) -> PathBuf {
         self.folder.join("session.json")
     }
@@ -139,6 +144,21 @@ impl ConfigStore {
                 Some(format!("Your settings file could not be read, so defaults are used: {error}")),
             ),
         }
+    }
+
+    /// Returns no changes when the file is missing, and an error message when it is broken.
+    pub fn load_extension_settings(&self) -> (ExtensionSettings, Option<String>) {
+        match read_json(&self.extension_settings_path()) {
+            Ok(settings) => (settings.unwrap_or_default(), None),
+            Err(error) => (
+                ExtensionSettings::default(),
+                Some(format!("The settings of extensions could not be read, so defaults are used: {error}")),
+            ),
+        }
+    }
+
+    pub fn save_extension_settings(&self, settings: &ExtensionSettings) -> Result<()> {
+        self.write_json(&self.extension_settings_path(), settings)
     }
 
     pub fn load_session(&self) -> Session {

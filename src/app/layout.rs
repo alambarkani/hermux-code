@@ -6,12 +6,13 @@ use super::HermuxApp;
 use super::action::Action;
 use super::buffer_store::BufferStore;
 use super::command::Command;
-use super::editor_groups::{EditorGroup, TabContent};
+use super::editor_groups::{EditorGroup, Tab, TabContent};
 use crate::docking::{Axis, DockPanel, Edge};
 use crate::git::GitRepository;
 use crate::theme::ColorTheme;
 use crate::ui::activity_bar::{self, SideView};
 use crate::ui::diff_view::change_color;
+use crate::ui::extension_page::ExtensionContext;
 use crate::ui::quick_input::{QuickInputContext, QuickInputResult};
 use crate::ui::status_bar::StatusBar;
 use crate::ui::tab_bar::TabLabel;
@@ -182,7 +183,8 @@ impl HermuxApp {
             }
             SideView::Extensions => {
                 self.marketplace.load_if_outdated();
-                self.extensions_panel.show(ui, theme, &self.extensions, &self.marketplace, actions);
+                let shown = self.groups.active_tab().and_then(Tab::extension_id);
+                self.extensions_panel.show(ui, theme, &self.extensions, &self.marketplace, shown, actions);
             }
         }
     }
@@ -226,6 +228,14 @@ impl HermuxApp {
         let id = editor::editor_id(index);
         match &mut tab.content {
             TabContent::Settings => settings_page::show(ui, &self.theme, &self.settings, &mut self.actions),
+            TabContent::Extension(page) => {
+                let context = ExtensionContext {
+                    installed: &self.extensions,
+                    marketplace: &self.marketplace,
+                    settings: &self.extension_settings,
+                };
+                page.show(ui, &self.theme, &context, &mut self.actions);
+            }
             TabContent::Diff(diff) => diff.show(ui, id, &self.settings, &self.theme),
             TabContent::Buffer(buffer_id) => {
                 let Some(buffer) = self.buffers.get_mut(*buffer_id) else {
@@ -309,6 +319,16 @@ fn tab_labels(
                 change: None,
                 is_dirty: false,
                 is_preview: false,
+                path: None,
+            },
+            TabContent::Extension(page) => TabLabel {
+                title: page.name().to_owned(),
+                icon: (icons::EXTENSIONS, theme.color("icon.foreground")),
+                uses_file_icon: false,
+                tooltip: format!("Extension {}", page.name()),
+                change: None,
+                is_dirty: false,
+                is_preview: tab.is_preview,
                 path: None,
             },
             TabContent::Diff(diff) => TabLabel {

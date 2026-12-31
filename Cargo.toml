@@ -13,7 +13,8 @@ alacritty_terminal = "0.26"
 anyhow = "1"
 crossbeam-channel = "0.5"
 dirs = "6"
-eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "persistence"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "default_fonts", "glow", "links", "persistence"] }
+egui_commonmark = { version = "0.27", default-features = false, features = ["pulldown_cmark"] }
 flate2 = "1"
 grep-regex = "0.1"
 grep-searcher = "0.1"

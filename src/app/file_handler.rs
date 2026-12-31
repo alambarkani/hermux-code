@@ -21,7 +21,7 @@ impl HermuxApp {
             return;
         }
         self.search.search.clear();
-        self.groups.close_diffs_and_settings();
+        self.groups.close_tabs_without_buffers();
         self.folder = Some(OpenFolder::new(path, &self.context));
         self.start_language_servers();
         self.session.remember_folder(path);
@@ -79,7 +79,7 @@ impl HermuxApp {
         }
     }
 
-    fn release_buffer(&mut self, id: BufferId) {
+    pub(super) fn release_buffer(&mut self, id: BufferId) {
         if let Some(path) = self.buffers.remove(id).and_then(|buffer| buffer.document.path().map(PathBuf::from)) {
             self.closed_files.retain(|closed| *closed != path);
             self.closed_files.push(path);
@@ -418,7 +418,7 @@ impl HermuxApp {
         match &tab.content {
             TabContent::Buffer(id) => self.buffers.get(*id)?.document.path().map(PathBuf::from),
             TabContent::Diff(diff) => Some(diff.path().to_path_buf()),
-            TabContent::Settings => None,
+            TabContent::Settings | TabContent::Extension(_) => None,
         }
     }
 }

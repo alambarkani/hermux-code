@@ -1,9 +1,11 @@
 mod button;
 mod list_row;
+mod page;
 mod text_input;
 
 pub use button::{icon_button, primary_button, toggle_icon_button};
 pub use list_row::{ListRow, highlighted_text};
+pub use page::{section_title, setting_row, show_page, switch};
 pub use text_input::TextInput;
 
 use eframe::egui::{Align2, Color32, Painter, Pos2};

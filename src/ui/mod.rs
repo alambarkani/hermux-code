@@ -4,6 +4,7 @@ pub mod dialog;
 pub mod diff_view;
 pub mod docking;
 pub mod editor;
+pub mod extension_page;
 pub mod fonts;
 pub mod icons;
 pub mod notifications;

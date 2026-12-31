@@ -120,6 +120,25 @@ fn screenshots_of_extensions() {
     driver.harness.hover_at(row);
     driver.step();
     save(&mut driver, "15-extensions");
+    let discord = concat!(env!("CARGO_MANIFEST_DIR"), "/../hermux-extensions/discord-presence");
+    let read = |name: &str| std::fs::read_to_string(format!("{discord}/{name}")).unwrap();
+    let (manifest, readme, changelog) = (read("extension.ron"), read("README.md"), read("CHANGELOG.md"));
+    let files = [("extension.ron", manifest.as_str()), ("README.md", &readme), ("CHANGELOG.md", &changelog)];
+    driver.offer_extension_files("discord-presence", "9.0.0", &files);
+    driver.app().marketplace.reload();
+    driver.wait_until("the marketplace is loaded", |app| app.marketplace.find("discord-presence").is_some());
+    driver.click("Discord Presence");
+    driver.wait_for_label("Settings");
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    driver.step();
+    save(&mut driver, "18-extension-page");
+    driver.install_extension("discord-presence", &manifest);
+    driver.app().notifications = Default::default();
+    let row = driver.harness.get_by_label("Go Tools").rect().center();
+    driver.harness.hover_at(row - eframe::egui::vec2(0.0, 22.0));
+    driver.step();
+    driver.click("Extension Settings");
+    save(&mut driver, "19-extension-settings");
 }
 
 #[test]

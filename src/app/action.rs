@@ -1,12 +1,15 @@
 use std::ops::Range;
 use std::path::PathBuf;
 
+use serde_json::Value;
+
 use super::command::Command;
 use crate::docking::{DockPanel, Edge, TabDropTarget, TabPosition};
 use crate::editor::buffer::BufferId;
 use crate::git::{FileChange, GitOperation};
 use crate::settings::Settings;
 use crate::theme::ThemeKind;
+use crate::ui::extension_page::ExtensionSection;
 
 /// A place in a file. Lines and columns count from zero.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,10 +69,13 @@ pub enum Action {
     ToggleLineEnding,
     SetIndentation { uses_spaces: bool, width: usize },
     /// Extensions are named by their folder, which is also their id in the marketplace.
+    OpenExtension { id: String, section: ExtensionSection },
     AskToInstallExtension(String),
     /// Also replaces an earlier version.
     InstallExtension(String),
     UninstallExtension(String),
+    ChangeExtensionSetting { id: String, key: String, value: Value },
+    ResetExtensionSettings(String),
     InstallUpdate,
     OpenDownloadPage,
     Restart,

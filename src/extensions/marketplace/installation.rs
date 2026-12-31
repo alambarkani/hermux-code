@@ -48,7 +48,7 @@ fn write_files(folder: &Path, files: &[(String, Vec<u8>)]) -> Result<(), String>
 
 fn replace(target: &Path, new: &Path) -> Result<(), String> {
     if is_link(target) {
-        return Err("Its folder is a link, which is only updated by hand.".to_owned());
+        return Err("It is already installed as a link to another folder. Uninstall it first, which only removes the link.".to_owned());
     }
     if target.exists() {
         remove(target)?;

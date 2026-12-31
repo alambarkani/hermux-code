@@ -15,8 +15,9 @@ use crossbeam_channel::{Receiver, Sender, unbounded};
 use semver::Version;
 
 use super::Extension;
+use super::documents::DocumentSource;
 pub use listing::ListedExtension;
-use source::MarketplaceSource;
+pub use source::MarketplaceSource;
 
 const RELOAD_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
@@ -83,6 +84,11 @@ impl Marketplace {
 
     pub fn find(&self, id: &str) -> Option<&ListedExtension> {
         self.extensions.iter().find(|listed| listed.id == id)
+    }
+
+    /// The documents of the offered version.
+    pub fn documents_of(&self, extension: &ListedExtension) -> DocumentSource {
+        DocumentSource::Marketplace { source: self.source.clone(), extension: extension.clone() }
     }
 
     /// Extensions whose folder does not exist yet.

@@ -1,6 +1,7 @@
 use std::io::Read;
 
-use super::listing::{self, ListedExtension};
+use super::listing::{self, ListedExtension, ListedFile};
+use crate::extensions::documents::MAX_DOCUMENT_BYTES;
 use crate::http::{agent_for, sha256};
 
 /// Where test builds look for extensions, set while compiling. A variable that is read while
@@ -17,7 +18,7 @@ const MAX_LISTING_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The files of the marketplace's repository, or anything with the same addresses.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MarketplaceSource {
     url: String,
 }
@@ -38,15 +39,24 @@ impl MarketplaceSource {
 
     /// Returns the files with their paths, after comparing them with their checksums.
     pub fn download_files(&self, extension: &ListedExtension) -> Result<Vec<(String, Vec<u8>)>, String> {
-        let download = |path: &str, checksum: &str| {
-            let content = self.download(&format!("extensions/{}/{path}", extension.id), MAX_FILE_BYTES)?;
-            if !sha256(&content).eq_ignore_ascii_case(checksum) {
-                // Right after a new version was published, the list and the files can differ for a while.
-                return Err(format!("{path} does not match the list of the marketplace. Try again in a few minutes."));
-            }
-            Ok((path.to_owned(), content))
-        };
-        extension.files.iter().map(|file| download(&file.path, &file.sha256)).collect()
+        let download = |file: &ListedFile| Ok((file.path.clone(), self.download_file(extension, file, MAX_FILE_BYTES)?));
+        extension.files.iter().map(download).collect()
+    }
+
+    /// Returns nothing if the extension does not have this document.
+    pub fn download_document(&self, extension: &ListedExtension, name: &str) -> Result<Option<Vec<u8>>, String> {
+        let file = extension.files.iter().find(|file| file.path.eq_ignore_ascii_case(name));
+        file.map(|file| self.download_file(extension, file, MAX_DOCUMENT_BYTES)).transpose()
+    }
+
+    fn download_file(&self, extension: &ListedExtension, file: &ListedFile, max_bytes: u64) -> Result<Vec<u8>, String> {
+        let path = &file.path;
+        let content = self.download(&format!("extensions/{}/{path}", extension.id), max_bytes)?;
+        if !sha256(&content).eq_ignore_ascii_case(&file.sha256) {
+            // Right after a new version was published, the list and the files can differ for a while.
+            return Err(format!("{path} does not match the list of the marketplace. Try again in a few minutes."));
+        }
+        Ok(content)
     }
 
     fn download(&self, path: &str, max_bytes: u64) -> Result<Vec<u8>, String> {

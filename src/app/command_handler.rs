@@ -89,7 +89,7 @@ impl HermuxApp {
                 self.folder = None;
                 self.start_language_servers();
                 self.search.search.clear();
-                self.groups.close_diffs_and_settings();
+                self.groups.close_tabs_without_buffers();
             }
             Command::Save => {
                 if let Some(id) = self.active_buffer_id() {

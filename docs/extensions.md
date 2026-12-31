@@ -1,6 +1,6 @@
 # Extensions
 
-The Extensions view in the side bar (`Ctrl+Shift+X`) lists what is installed, and what the [marketplace](https://github.com/alambarkani/hermux-marketplace) offers. Click an extension there to install it. The buttons of an installed one update or uninstall it, and earlier versions go to the Recycle Bin.
+The Extensions view in the side bar (`Ctrl+Shift+X`) lists what is installed, and what the [marketplace](https://github.com/alambarkani/hermux-marketplace) offers. Click an extension to open its page with its readme, its changelog and its settings. The buttons there and next to its name install, update or uninstall it, and earlier versions go to the Recycle Bin.
 
 Extensions start programs with your permissions, so only install ones that you trust. The editor never loads extensions from the folder that you are working on.
 
@@ -15,6 +15,34 @@ An extension is a folder with an `extension.ron`, written in [RON](https://githu
 ```
 
 The manifest needs a `name` and can have a `description` and a `version` such as `"1.0.0"`. The marketplace requires all three, and [describes how to publish](https://github.com/alambarkani/hermux-marketplace#publish-an-extension).
+
+The page of the extension shows a `README.md` and a `CHANGELOG.md` next to the manifest, up to 512 KB each. Pictures are not loaded, and only links to web pages open. If there is an update, the page shows the documents of the new version.
+
+## Settings
+
+An extension can offer settings, which its page shows:
+
+```ron
+settings: [
+    (
+        key: "logo",
+        title: "Logo",
+        description: "The picture that others see.",
+        default: "editor",
+        choices: [
+            (value: "editor", label: "HermuxCode"),
+            (value: "file_type", label: "Type of the open file"),
+        ],
+    ),
+    (key: "show_file", title: "File Name", default: true),
+],
+```
+
+The `default` decides whether the setting is a switch, a number or a text. The optional `choices` turn a text into a list.
+
+All language servers and background programs of the extension receive the values, added to the `settings` that the manifest gives them. A dot in a `key` leads into a group, so `gopls.staticcheck` arrives as `{ "gopls": { "staticcheck": true } }`. A change restarts these programs.
+
+What the user has changed is stored in `extension-settings.json` in the configuration folder. Updates and uninstalling keep it.
 
 ## Language servers
 
@@ -52,17 +80,17 @@ An extension can run programs of its own next to the editor, which hear what is 
 background_programs: [
     (
         command: "bin/discord-presence",
-        settings: { "show_file": true },
+        settings: { "application_id": "123" },
     ),
 ],
 ```
 
-`command` and the optional `arguments` work as for language servers. The optional `settings` are for the program.
+`command` and the optional `arguments` work as for language servers. The optional `settings` are for the program, together with the [settings of the extension](#settings).
 
 A program starts with the editor and receives one line of JSON for each event on its standard input, encoded in UTF-8:
 
 ```json
-{"event":"start","editorVersion":"0.4.0","settings":{"show_file":true}}
+{"event":"start","editorVersion":"0.5.0","settings":{"application_id":"123","show_file":true}}
 {"event":"activity","folder":"C:\\shapes","file":"C:\\shapes\\main.rs","language":"Rust"}
 ```
 

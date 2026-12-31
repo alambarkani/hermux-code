@@ -37,6 +37,7 @@ use crate::docking::PanelPlacement;
 use crate::extensions::LoadedExtensions;
 use crate::extensions::background_program::BackgroundPrograms;
 use crate::extensions::marketplace::Marketplace;
+use crate::extensions::settings::ExtensionSettings;
 use crate::language::LanguageServers;
 use crate::settings::{ConfigStore, Session, Settings};
 use crate::theme::ColorTheme;
@@ -66,6 +67,7 @@ pub struct HermuxApp {
     folder: Option<OpenFolder>,
     buffers: BufferStore,
     extensions: LoadedExtensions,
+    extension_settings: ExtensionSettings,
     marketplace: Marketplace,
     language_servers: LanguageServers,
     background_programs: BackgroundPrograms,
@@ -119,6 +121,7 @@ impl HermuxApp {
             folder: None,
             buffers: BufferStore::default(),
             extensions: LoadedExtensions::default(),
+            extension_settings: ExtensionSettings::default(),
             language_servers: LanguageServers::default(),
             background_programs: BackgroundPrograms::default(),
             document_sync: DocumentSync::default(),

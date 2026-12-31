@@ -2,11 +2,13 @@ use crate::docking::{Edge, SplitLayout, TabDropTarget, TabPosition};
 use crate::editor::buffer::BufferId;
 use crate::ui::diff_view::DiffView;
 use crate::ui::editor::EditorViewState;
+use crate::ui::extension_page::{ExtensionPage, ExtensionSection};
 
 pub enum TabContent {
     Buffer(BufferId),
     Diff(Box<DiffView>),
     Settings,
+    Extension(Box<ExtensionPage>),
 }
 
 pub struct Tab {
@@ -31,11 +33,19 @@ impl Tab {
         }
     }
 
+    pub fn extension_id(&self) -> Option<&str> {
+        match &self.content {
+            TabContent::Extension(page) => Some(page.id()),
+            _ => None,
+        }
+    }
+
     fn shows_same_as(&self, other: &Self) -> bool {
         match (&self.content, &other.content) {
             (TabContent::Buffer(id), TabContent::Buffer(other)) => id == other,
             (TabContent::Diff(diff), TabContent::Diff(other)) => diff.path() == other.path(),
             (TabContent::Settings, TabContent::Settings) => true,
+            (TabContent::Extension(page), TabContent::Extension(other)) => page.id() == other.id(),
             _ => false,
         }
     }
@@ -154,8 +164,38 @@ impl EditorGroups {
         tab.is_preview = is_preview;
         let replaced = self.insert(tab, is_preview);
         self.focus_editor();
-        let replaced = replaced?.buffer_id()?;
-        (!self.is_buffer_visible(replaced)).then_some(replaced)
+        self.released_buffer(&replaced?)
+    }
+
+    /// The buffer of a removed tab when no other tab shows it.
+    fn released_buffer(&self, removed: &Tab) -> Option<BufferId> {
+        removed.buffer_id().filter(|id| !self.is_buffer_visible(*id))
+    }
+
+    /// Shows an extension like a previewed file. Returns the buffer that lost its last tab.
+    pub fn show_extension(&mut self, id: &str, name: &str, section: ExtensionSection) -> Option<BufferId> {
+        let group = self.active_group_mut();
+        for (index, tab) in group.tabs.iter_mut().enumerate() {
+            if let TabContent::Extension(page) = &mut tab.content
+                && page.id() == id
+            {
+                page.section = section;
+                group.active = index;
+                return None;
+            }
+        }
+        let page = ExtensionPage::new(id.to_owned(), name.to_owned(), section);
+        let mut tab = Tab::new(TabContent::Extension(Box::new(page)));
+        tab.is_preview = true;
+        let replaced = self.insert(tab, true)?;
+        self.released_buffer(&replaced)
+    }
+
+    pub fn extension_pages(&mut self) -> impl Iterator<Item = &mut ExtensionPage> {
+        self.groups.iter_mut().flat_map(|group| &mut group.tabs).filter_map(|tab| match &mut tab.content {
+            TabContent::Extension(page) => Some(&mut **page),
+            _ => None,
+        })
     }
 
     pub fn show_settings(&mut self) {
@@ -230,8 +270,7 @@ impl EditorGroups {
         let closed = target.remove(tab);
         self.remove_empty_groups();
         self.focus_editor();
-        let id = closed.buffer_id()?;
-        (!self.is_buffer_visible(id)).then_some(id)
+        self.released_buffer(&closed)
     }
 
     pub fn close_buffer(&mut self, id: BufferId) {
@@ -334,7 +373,7 @@ impl EditorGroups {
         }
     }
 
-    pub fn close_diffs_and_settings(&mut self) {
+    pub fn close_tabs_without_buffers(&mut self) {
         for group in &mut self.groups {
             while let Some(index) = group.tabs.iter().position(|tab| tab.buffer_id().is_none()) {
                 group.remove(index);

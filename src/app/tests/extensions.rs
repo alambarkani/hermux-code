@@ -1,5 +1,6 @@
 use eframe::egui::{Key, Modifiers, Role};
 use egui_kittest::kittest::Queryable;
+use serde_json::{Value, json};
 
 use super::driver::Driver;
 use crate::app::command::Command;
@@ -29,7 +30,7 @@ fn installed_extensions_survive_a_restart_and_broken_ones_are_reported() {
 }
 
 #[test]
-fn the_side_bar_lists_extensions_with_their_language_servers() {
+fn the_side_bar_lists_extensions_and_opens_their_pages() {
     let mut driver = Driver::new(&[("a.rs", "fn a() {}\n")]);
     driver.press(Modifiers::CTRL | Modifiers::SHIFT, Key::X);
     assert_eq!(driver.app().side_view, SideView::Extensions);
@@ -39,11 +40,9 @@ fn the_side_bar_lists_extensions_with_their_language_servers() {
         r#"(name: "Rusty", language_servers: [(command: "ra", languages: {"Rust": "rust"})])"#,
     );
     driver.install_extension("odd", "{");
-    assert!(driver.has_label("Rusty") && driver.has_label("ra") && driver.has_label("odd"));
+    assert!(driver.has_label("Rusty") && driver.has_label("odd"));
     driver.click("Rusty");
-    assert!(!driver.has_label("ra"));
-    driver.click("Rusty");
-    assert!(driver.has_label("ra"));
+    assert!(driver.has_label("Starts ra as language server for Rust"));
     driver.click("odd");
     assert_eq!(driver.text(), "{");
     driver.harness.get_by_role_and_label(Role::Tab, "Extensions").click();
@@ -70,12 +69,14 @@ fn extensions_are_installed_updated_and_uninstalled_from_the_side_bar() {
     driver.offer_extension("rusty", "1.0.0", LISTED_MANIFEST);
     driver.run(Command::ShowExtensions);
     driver.wait_until("the marketplace is loaded", |app| app.marketplace.find("rusty").is_some());
-    driver.click("Rusty");
+    hover(&mut driver, "Rusty");
+    driver.click("Install");
     assert!(driver.app().dialog.as_ref().is_some_and(|dialog| dialog.title == "Install Rusty 1.0.0?"));
     driver.click("Cancel");
     assert!(driver.app().extensions.is_empty());
-    driver.click("Rusty");
+    hover(&mut driver, "Rusty");
     driver.click("Install");
+    driver.click_last("Install");
     wait_for_message(&mut driver, "Installed Rusty 1.0.0.");
     assert!(driver.app().language_servers.for_language("Rust").is_some());
 
@@ -129,4 +130,79 @@ fn gopls_renames_only_the_meant_variable() {
         app.symbol_rename.as_ref().is_some_and(|rename| rename.error().is_some())
     });
     driver.press(Modifiers::NONE, Key::Escape);
+}
+
+#[test]
+fn the_page_of_an_offered_extension_shows_its_documents() {
+    let mut driver = Driver::new(&[]);
+    let manifest = r#"(name: "Rusty", description: "Knows Rust")"#;
+    let files = [("extension.ron", manifest), ("README.md", "# Usage\n\nPress a key."), ("CHANGELOG.md", "First version")];
+    driver.offer_extension_files("rusty", "1.0.0", &files);
+    driver.run(Command::ShowExtensions);
+    driver.wait_until("the marketplace is loaded", |app| app.marketplace.find("rusty").is_some());
+    driver.click("Rusty");
+    driver.wait_for_label("Press a key.");
+    assert!(driver.has_label("1.0.0 · Not installed") && !driver.has_label("First version"));
+    driver.click("Changelog");
+    assert!(driver.has_label("First version") && !driver.has_label("Press a key."));
+    driver.click_last("Settings");
+    assert!(driver.has_label("Install this extension to change its settings."));
+}
+
+const MANIFEST_WITH_SETTINGS: &str = r#"(
+    name: "Shower",
+    background_programs: [(command: "bin/missing", settings: {"id": "x"})],
+    settings: [
+        (key: "show", title: "Show Files", default: true),
+        (key: "title", title: "Title", default: "Editor"),
+    ],
+)"#;
+
+fn sent_settings(driver: &mut Driver) -> Value {
+    let app = driver.app();
+    app.extensions.extensions[0].configured_programs(&app.extension_settings)[0].settings.clone()
+}
+
+#[test]
+fn settings_of_extensions_are_changed_on_their_page_and_survive_a_restart() {
+    let mut driver = Driver::new(&[]);
+    driver.install_extension("shower", MANIFEST_WITH_SETTINGS);
+    driver.run(Command::ShowExtensions);
+    hover(&mut driver, "Shower");
+    driver.click("Extension Settings");
+    assert!(driver.has_label("Show Files"));
+    assert_eq!(sent_settings(&mut driver), json!({"id": "x", "show": true, "title": "Editor"}));
+
+    driver.click("On");
+    assert_eq!(sent_settings(&mut driver)["show"], false);
+
+    driver.harness.get_by_role(Role::TextInput).click();
+    driver.step();
+    driver.press(Modifiers::CTRL | Modifiers::COMMAND, Key::A);
+    driver.type_text("Code");
+    assert_eq!(sent_settings(&mut driver)["title"], "Editor", "typing is not finished");
+    driver.press(Modifiers::NONE, Key::Enter);
+    assert_eq!(sent_settings(&mut driver)["title"], "Code");
+
+    driver.restart();
+    assert_eq!(sent_settings(&mut driver), json!({"id": "x", "show": false, "title": "Code"}));
+    driver.run(Command::ShowExtensions);
+    hover(&mut driver, "Shower");
+    driver.click("Extension Settings");
+    driver.click("Reset to Defaults");
+    assert_eq!(sent_settings(&mut driver), json!({"id": "x", "show": true, "title": "Editor"}));
+}
+
+#[test]
+fn an_extension_that_was_added_meanwhile_is_not_installed_again() {
+    let mut driver = Driver::new(&[]);
+    driver.offer_extension("rusty", "1.0.0", LISTED_MANIFEST);
+    driver.run(Command::ShowExtensions);
+    driver.wait_until("the marketplace is loaded", |app| app.marketplace.find("rusty").is_some());
+    driver.write_extension("rusty", LISTED_MANIFEST);
+    hover(&mut driver, "Rusty");
+    driver.click("Install");
+    wait_for_message(&mut driver, "This extension is already installed.");
+    assert!(driver.app().dialog.is_none());
+    assert!(driver.app().language_servers.for_language("Rust").is_some());
 }
