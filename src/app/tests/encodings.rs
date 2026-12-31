@@ -9,8 +9,7 @@ use crate::app::action::Action;
 use crate::app::command::Command;
 use crate::editor::document::Document;
 use crate::editor::text_encoding::TextEncoding;
-use crate::language::rename::FileEdits;
-use crate::language::text::{TextEdit, TextPosition};
+use crate::language::text::{FileEdits, TextEdit, TextPosition};
 use crate::theme::ThemeKind;
 
 fn driver_with(files: &[(&str, &[u8])]) -> Driver {

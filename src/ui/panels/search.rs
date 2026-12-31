@@ -1,16 +1,16 @@
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use eframe::egui::{Align2, FocusDirection, Id, Key, Modifiers, RichText, ScrollArea, Ui};
+use eframe::egui::{FocusDirection, Id, Key, Modifiers, RichText, Ui};
 
+use super::match_list::MatchList;
 use super::{header, hint};
-use crate::app::action::{Action, Location};
+use crate::app::action::Action;
 use crate::editor::find::SearchQuery;
 use crate::editor::text_decoding::Decoding;
 use crate::theme::ColorTheme;
-use crate::ui::widgets::{ListRow, TextInput, highlighted_text, icon_button, toggle_icon_button};
-use crate::ui::{fonts, icons, style};
+use crate::ui::widgets::{TextInput, icon_button, toggle_icon_button};
+use crate::ui::{fonts, icons};
 use crate::workspace::file_filter::FileFilter;
 use crate::workspace::text_search::TextSearch;
 
@@ -38,11 +38,10 @@ pub struct SearchPanel {
     shows_filter: bool,
     wants_focus: bool,
     wants_filter_focus: bool,
-    collapsed: HashSet<PathBuf>,
+    list: MatchList,
     /// What the results are for, once no start is planned any more.
     requested: Option<SearchRequest>,
     planned_start: Option<f64>,
-    selected: Option<(usize, usize)>,
 }
 
 /// Everything that decides what a search finds.
@@ -52,11 +51,6 @@ struct SearchRequest {
     query: SearchQuery,
     filter: FileFilter,
     decoding: Decoding,
-}
-
-enum Row {
-    File(usize),
-    Line(usize, usize),
 }
 
 impl SearchPanel {
@@ -92,7 +86,7 @@ impl SearchPanel {
     pub fn show(&mut self, ui: &mut Ui, theme: &ColorTheme, root: Option<&Path>, decoding: Decoding, actions: &mut Vec<Action>) {
         header(ui, theme, "Search", |ui| {
             if icon_button(ui, theme, icons::COLLAPSE_ALL, "Collapse All").clicked() {
-                self.collapsed = self.search.results.iter().map(|file| file.path.clone()).collect();
+                self.list.collapse_all(&self.search.results);
             }
             if icon_button(ui, theme, icons::CLOSE, "Clear Search Results").clicked() {
                 self.query.pattern.clear();
@@ -106,7 +100,7 @@ impl SearchPanel {
         self.start_when_ready(ui, root, decoding);
         self.search.poll();
         self.show_summary(ui, theme, root.is_some());
-        self.show_results(ui, theme, actions);
+        self.list.show(ui, theme, "search-results", &self.search.results, actions);
     }
 
     fn show_inputs(&mut self, ui: &mut Ui, theme: &ColorTheme, actions: &mut Vec<Action>) {
@@ -219,8 +213,7 @@ impl SearchPanel {
             return;
         }
         self.planned_start = None;
-        self.collapsed.clear();
-        self.selected = None;
+        self.list.reset();
         match root {
             Some(root) => {
                 let context = ui.ctx().clone();
@@ -254,80 +247,6 @@ impl SearchPanel {
             format!("{matches} {lines} in {files} {file_word}.{limit}")
         };
         hint(ui, theme, &text);
-    }
-
-    fn show_results(&mut self, ui: &mut Ui, theme: &ColorTheme, actions: &mut Vec<Action>) {
-        let mut rows = Vec::new();
-        for (file_index, file) in self.search.results.iter().enumerate() {
-            rows.push(Row::File(file_index));
-            if !self.collapsed.contains(&file.path) {
-                rows.extend((0..file.lines.len()).map(|line| Row::Line(file_index, line)));
-            }
-        }
-        ui.spacing_mut().item_spacing.y = 0.0;
-        let area = ScrollArea::vertical().id_salt("search-results").auto_shrink(false);
-        area.show_rows(ui, style::LIST_ROW_HEIGHT, rows.len(), |ui, visible| {
-            for row in &rows[visible] {
-                match row {
-                    Row::File(index) => self.show_file(ui, theme, *index),
-                    Row::Line(file, line) => self.show_line(ui, theme, *file, *line, actions),
-                }
-            }
-        });
-    }
-
-    fn show_file(&mut self, ui: &mut Ui, theme: &ColorTheme, index: usize) {
-        let file = &self.search.results[index];
-        let (folder, name) = file.label.rsplit_once('/').unwrap_or(("", &file.label));
-        let row = ListRow::new(name, theme.color("sideBar.foreground"))
-            .arrow(!self.collapsed.contains(&file.path))
-            .file_icon(icons::file_icon(name, theme))
-            .detail(folder)
-            .badge(file.lines.len().to_string(), theme.color("badge.foreground"))
-            .show(ui, theme);
-        if row.response.clicked() {
-            let path = file.path.clone();
-            if !self.collapsed.remove(&path) {
-                self.collapsed.insert(path);
-            }
-        }
-    }
-
-    fn show_line(&mut self, ui: &mut Ui, theme: &ColorTheme, file_index: usize, line_index: usize, actions: &mut Vec<Action>) {
-        let file = &self.search.results[file_index];
-        let line = &file.lines[line_index];
-        let positions: Vec<usize> = line.preview_match.clone().collect();
-        let label = highlighted_text(
-            &line.preview,
-            &positions,
-            theme.color("sideBar.foreground"),
-            theme.color("list.highlightForeground"),
-        );
-        let row = ListRow::from_job(label, line.preview.clone())
-            .depth(4)
-            .selected(self.selected == Some((file_index, line_index)))
-            .show(ui, theme);
-        if row.response.hovered() {
-            let rect = row.response.rect;
-            ui.painter().text(
-                eframe::egui::pos2(rect.right() - 8.0, rect.center().y),
-                Align2::RIGHT_CENTER,
-                line.line + 1,
-                fonts::interface(11.0),
-                theme.color("descriptionForeground"),
-            );
-        }
-        if row.response.clicked() || row.response.double_clicked() {
-            self.selected = Some((file_index, line_index));
-            actions.push(Action::OpenFile {
-                path: file.path.clone(),
-                location: Some(Location {
-                    line: line.line,
-                    columns: line.columns.clone(),
-                }),
-                is_preview: !row.response.double_clicked(),
-            });
-        }
     }
 }
 

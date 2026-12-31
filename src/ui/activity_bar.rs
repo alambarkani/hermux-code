@@ -14,6 +14,7 @@ pub enum SideView {
     #[default]
     Explorer,
     Search,
+    References,
     SourceControl,
     Extensions,
 }
@@ -25,6 +26,7 @@ pub fn show(
     keymap: &Keymap,
     active: Option<SideView>,
     change_count: usize,
+    has_references: bool,
     actions: &mut Vec<Action>,
 ) {
     ui.spacing_mut().item_spacing.y = 4.0;
@@ -40,7 +42,8 @@ pub fn show(
         ),
         (SideView::Extensions, icons::EXTENSIONS, "Extensions", Command::ShowExtensions, 0),
     ];
-    for (view, icon, name, command, badge) in views {
+    let references = (SideView::References, icons::REFERENCES, "References", Command::FindReferences, 0);
+    for (view, icon, name, command, badge) in views.into_iter().chain(has_references.then_some(references)) {
         let is_active = active == Some(view);
         let response = item(ui, theme, icon, name, is_active, badge);
         if response.on_hover_text(keymap.with_label(name, command)).clicked() {

@@ -2,11 +2,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::HermuxApp;
-use crate::editor::buffer::BufferId;
+use super::open_files_snapshot::OpenFilesSnapshot;
 use crate::editor::movement::is_word_char;
 use crate::language::LanguageServer;
-use crate::language::rename::{FileEdits, PendingRename, RenameRequest};
-use crate::language::text::TextPosition;
+use crate::language::rename::{PendingRename, RenameRequest};
+use crate::language::text::{FileEdits, TextPosition};
 use crate::ui::rename_box::{RenameBox, RenameBoxResult};
 
 /// A rename from asking for the new name until the language server has answered.
@@ -21,8 +21,7 @@ pub(super) struct SymbolRename {
 struct SentRequest {
     answer: PendingRename,
     new_name: String,
-    /// The state of the open files that the answer refers to.
-    revisions: Vec<(BufferId, u64)>,
+    snapshot: OpenFilesSnapshot,
 }
 
 #[cfg(test)]
@@ -78,6 +77,7 @@ impl HermuxApp {
 
     fn request_rename(&mut self, new_name: String) {
         self.sync_documents();
+        let snapshot = self.open_files_snapshot();
         let Some(rename) = &mut self.symbol_rename else {
             return;
         };
@@ -86,11 +86,7 @@ impl HermuxApp {
         rename.request = Some(SentRequest {
             answer,
             new_name: new_name.clone(),
-            revisions: self
-                .buffers
-                .iter()
-                .map(|buffer| (buffer.id, buffer.document.revision()))
-                .collect(),
+            snapshot,
         });
         let request = RenameRequest {
             path: rename.path.clone(),
@@ -124,12 +120,7 @@ impl HermuxApp {
     }
 
     fn finish_rename(&mut self, files: &[FileEdits], request: &SentRequest) -> Result<(), String> {
-        let has_changed = request.revisions.iter().any(|(id, revision)| {
-            self.buffers
-                .get(*id)
-                .is_some_and(|buffer| buffer.document.revision() != *revision)
-        });
-        if has_changed {
+        if self.have_open_files_changed_since(&request.snapshot) {
             return Err("An open file has changed in the meantime. Try again.".to_owned());
         }
         let summary = self.apply_workspace_edit(files)?;

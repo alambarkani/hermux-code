@@ -8,7 +8,7 @@ use crate::language::problems::{Problem, Severity};
 use crate::language::text::TextPosition;
 
 pub fn client_capabilities() -> Value {
-    json!({"relatedInformation": false, "versionSupport": false})
+    json!({"relatedInformation": false, "versionSupport": false, "dataSupport": true})
 }
 
 /// Leaves out mere hints, which would clutter the code, and problems outside of the text.

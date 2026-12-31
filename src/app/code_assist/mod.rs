@@ -1,9 +1,11 @@
-//! Help with writing code: suggestions, parameter hints, explanations and definitions. The language servers
+//! Help with writing code: suggestions, parameter hints, explanations, definitions, references and quick fixes. The language servers
 //! of extensions know the answers. This decides when to ask, and what happens with them.
 
+mod code_actions;
 mod definition;
 mod explanation;
 mod parameters;
+mod references;
 mod suggestions;
 
 use std::path::PathBuf;
@@ -18,9 +20,11 @@ use crate::language::LanguageServer;
 use crate::language::reply::{Pending, Reply};
 use crate::language::text::{CodePosition, TextPosition};
 use crate::ui::editor::{EditorResponse, editor_id};
+use code_actions::CodeActionSession;
 use definition::DefinitionSearch;
 use explanation::ExplanationSession;
 use parameters::ParameterSession;
+use references::ReferenceSearch;
 use suggestions::{LateDetails, SuggestionSession};
 
 #[derive(Default)]
@@ -31,6 +35,8 @@ pub(super) struct CodeAssist {
     parameters: Option<ParameterSession>,
     explanation: Option<ExplanationSession>,
     definition: Option<DefinitionSearch>,
+    references: Option<ReferenceSearch>,
+    code_action: Option<CodeActionSession>,
 }
 
 /// The editor of the active group as it was just drawn.
@@ -126,6 +132,8 @@ impl HermuxApp {
     pub(super) fn update_code_assist(&mut self) {
         self.add_late_details();
         self.receive_definitions();
+        self.receive_references();
+        self.poll_code_action();
         let is_covered = self.dialog.is_some() || self.quick_input.is_some() || self.symbol_rename.is_some();
         let Some(editor) = self.shown_editor.take().filter(|_| !is_covered) else {
             self.code_assist.suggestions = None;
@@ -167,13 +175,13 @@ impl HermuxApp {
     }
 
     /// Creates a request whose answer draws the window again.
-    fn new_request<T: Send + 'static>(&self) -> (Reply<T>, Pending<T>) {
+    pub(super) fn new_request<T: Send + 'static>(&self) -> (Reply<T>, Pending<T>) {
         let context = self.context.clone();
         Pending::new(move || context.request_repaint())
     }
 
     /// The active file, if a language server can help with it. Tells why otherwise.
-    fn active_assisted_buffer(&mut self) -> Option<BufferId> {
+    pub(super) fn active_assisted_buffer(&mut self) -> Option<BufferId> {
         let id = self.active_buffer_id()?;
         let buffer = self.buffers.get(id)?;
         if self.language_server_for(buffer).is_none() {

@@ -73,6 +73,8 @@ commands! {
     FindInFiles: Always, "Edit: Find in Files", [ctrl_shift(Key::F)];
     ReplaceInFiles: Always, "Edit: Replace in Files", [ctrl_shift(Key::H)];
     RenameSymbol: Editor, "Edit: Rename Symbol…", [plain(Key::F2)];
+    FormatDocument: Editor, "Edit: Format Document", [shift_alt(Key::F)];
+    ShowQuickFixes: Editor, "Edit: Quick Fix…", [ctrl(Key::Period)];
     ShowSuggestions: Editor, "Edit: Show Suggestions", [ctrl(Key::Space)];
     ShowParameters: Editor, "Edit: Show Parameter Hints", [ctrl_shift(Key::Space)];
     ShowExplanation: Editor, "Edit: Explain Symbol", [after_ctrl_k(ctrl(Key::I))];
@@ -118,6 +120,7 @@ commands! {
     QuickOpen: Always, "Go: Go to File…", [ctrl(Key::P)];
     GoToSymbol: Window, "Go: Go to Symbol in Editor…", [ctrl_shift(Key::O)];
     GoToDefinition: Editor, "Go: Go to Definition", [plain(Key::F12)];
+    FindReferences: Editor, "Go: Find All References", [shift(Key::F12)];
     GoToLine: Window, "Go: Go to Line…", [ctrl(Key::G)];
     GoToNextProblem: Window, "Go: Next Problem", [plain(Key::F8)];
     GoToPreviousProblem: Window, "Go: Previous Problem", [shift(Key::F8)];

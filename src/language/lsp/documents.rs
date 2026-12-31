@@ -29,6 +29,8 @@ pub fn path_of(uri: &Url) -> Option<PathBuf> {
 #[derive(Default)]
 pub struct SyncedDocuments {
     synced: Vec<SyncedDocument>,
+    /// What the server has last reported about any file, open or not.
+    diagnostics: HashMap<PathBuf, Vec<Value>>,
     /// For files that are not open.
     fallback_encoding: TextEncoding,
 }
@@ -47,7 +49,7 @@ pub struct Notification {
 
 impl SyncedDocuments {
     pub fn new(fallback_encoding: TextEncoding) -> Self {
-        Self { synced: Vec::new(), fallback_encoding }
+        Self { fallback_encoding, ..Self::default() }
     }
 
     /// Takes over the open documents and returns what the server has to be told about them.
@@ -96,6 +98,18 @@ impl SyncedDocuments {
 
     pub fn text(&self, path: &Path) -> Option<&Rope> {
         self.find(path).map(|synced| &synced.document.text)
+    }
+
+    pub fn set_diagnostics(&mut self, path: PathBuf, diagnostics: Vec<Value>) {
+        if diagnostics.is_empty() {
+            self.diagnostics.remove(&path);
+        } else {
+            self.diagnostics.insert(path, diagnostics);
+        }
+    }
+
+    pub fn diagnostics(&self, path: &Path) -> &[Value] {
+        self.diagnostics.iter().find(|(known, _)| is_same_path(known, path)).map_or(&[], |(_, found)| found)
     }
 
     /// The text of an open document, or else of the file.

@@ -14,6 +14,8 @@ use super::documents::uri_of;
 use super::messages::{read_message, write_message};
 use super::*;
 use crate::process::launcher::Launched;
+use crate::language::code_actions::{CodeActionRequest, EditProposal, ServerHandle};
+use crate::language::formatting::FormattingRequest;
 use crate::language::problems::FileProblems;
 use crate::language::rename::{PendingRename, RenameAnswer};
 use crate::language::reply::{Pending, Reply};
@@ -414,4 +416,134 @@ fn interrupted_questions_are_repeated_while_the_text_stays() {
     peer.expect("textDocument/didChange");
     interrupt(&mut peer, &request);
     assert!(answer().is_err());
+}
+
+#[test]
+fn formatting_and_references_are_asked_for() {
+    let fixture = Fixture::new();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "fn a(){ a() }")]);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({"documentFormattingProvider": true, "referencesProvider": {}}));
+    peer.expect("textDocument/didOpen");
+    let path = fixture.folder.path().join("a.rs");
+    let uri = uri_of(&path).unwrap();
+    let range = |start: usize, end: usize| {
+        json!({"start": {"line": 0, "character": start}, "end": {"line": 0, "character": end}})
+    };
+    let answering = thread::spawn(move || {
+        let request = peer.expect("textDocument/formatting");
+        assert_eq!(request["params"]["options"], json!({"tabSize": 2, "insertSpaces": false}));
+        peer.answer(&request, json!([{"range": range(6, 6), "newText": " "}]));
+        let request = peer.expect("textDocument/references");
+        assert_eq!(request["params"]["context"], json!({"includeDeclaration": true}));
+        peer.answer(&request, json!([{"uri": uri, "range": range(3, 4)}, {"uri": uri, "range": range(8, 9)}]));
+        peer
+    });
+    let request = FormattingRequest { path: path.clone(), tab_size: 2, uses_spaces: false, waits_for_server: true };
+    let edits = question(|reply| fixture.server.format(request, reply)).unwrap();
+    assert_eq!((edits[0].start.column, edits[0].text.as_str()), (6, " "));
+    let at = CodePosition { path, position: TextPosition { line: 0, column: 3 } };
+    let references = question(|reply| fixture.server.find_references(at, reply)).unwrap();
+    let columns: Vec<usize> = references.iter().map(|reference| reference.start.column).collect();
+    assert_eq!(columns, [3, 8]);
+    answering.join().unwrap();
+}
+
+#[test]
+fn saving_does_not_wait_for_a_starting_server() {
+    let fixture = Fixture::new();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "a")]);
+    let _peer = fixture.peer();
+    let path = fixture.folder.path().join("a.rs");
+    let request = FormattingRequest { path, tab_size: 4, uses_spaces: true, waits_for_server: false };
+    assert!(question(|reply| fixture.server.format(request, reply)).unwrap_err().contains("still starting"));
+}
+
+#[test]
+fn code_actions_know_the_problems_and_are_completed_when_chosen() {
+    let fixture = Fixture::new();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "a bc")]);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({"codeActionProvider": {"resolveProvider": true}}));
+    peer.expect("textDocument/didOpen");
+    let path = fixture.folder.path().join("a.rs");
+    let uri = uri_of(&path).unwrap();
+    let range = |start: usize, end: usize| {
+        json!({"start": {"line": 0, "character": start}, "end": {"line": 0, "character": end}})
+    };
+    let near = json!({"range": range(2, 4), "message": "near", "severity": 4, "data": {"id": 7}});
+    let far = json!({"range": range(0, 1), "message": "far"});
+    let report = json!({"uri": uri, "diagnostics": [near, far]});
+    peer.send(json!({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": report}));
+    // The answer shows that the report has arrived as well.
+    peer.send(json!({"jsonrpc": "2.0", "id": 1, "method": "workspace/workspaceFolders"}));
+    peer.receive();
+
+    let offered = json!({"title": "Fix", "kind": "quickfix", "data": 5});
+    let completed_uri = uri.to_string();
+    let answering = thread::spawn(move || {
+        let request = peer.expect("textDocument/codeAction");
+        assert_eq!(request["params"]["range"], range(2, 2));
+        assert_eq!(request["params"]["context"]["diagnostics"], json!([near]));
+        peer.answer(&request, json!([offered]));
+        let request = peer.expect("codeAction/resolve");
+        assert_eq!(request["params"], offered);
+        let mut changes = serde_json::Map::new();
+        changes.insert(completed_uri, json!([{"range": range(2, 4), "newText": "d"}]));
+        let mut completed = offered;
+        completed["edit"] = json!({"changes": changes});
+        peer.answer(&request, completed);
+        peer
+    });
+    let at = TextPosition { line: 0, column: 2 };
+    let request = CodeActionRequest { path: path.clone(), start: at, end: at };
+    let actions = question(|reply| fixture.server.find_code_actions(request, reply)).unwrap();
+    let chosen = ServerHandle { path: path.clone(), handle: actions[0].handle.clone() };
+    let steps = question(|reply| fixture.server.resolve_code_action(chosen, reply)).unwrap();
+    assert_eq!((steps.files[0].path.clone(), steps.files[0].edits[0].text.as_str()), (path.clone(), "d"));
+    assert_eq!(steps.command, None);
+    let _peer = answering.join().unwrap();
+    let command = ServerHandle { path, handle: json!({"title": "Run", "command": "editor.action.x"}) };
+    assert!(question(|reply| fixture.server.run_command(command, reply)).is_err());
+}
+
+#[test]
+fn servers_only_change_files_during_a_command() {
+    let fixture = Fixture::new();
+    let (sender, proposals) = unbounded();
+    fixture.server.propose_edits_to(Arc::new(move |proposal: EditProposal| sender.send(proposal).unwrap()));
+    fixture.server.update_documents(vec![fixture.open("a.rs", "abc")]);
+    let mut peer = fixture.peer();
+    peer.initialize(json!({"executeCommandProvider": {"commands": ["tidy"]}}));
+    peer.expect("textDocument/didOpen");
+    let path = fixture.folder.path().join("a.rs");
+    let mut changes = serde_json::Map::new();
+    let range = json!({"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 1}});
+    changes.insert(uri_of(&path).unwrap().to_string(), json!([{"range": range, "newText": "x"}]));
+    let apply = json!({"jsonrpc": "2.0", "id": 9, "method": "workspace/applyEdit", "params": {"edit": {"changes": changes}}});
+
+    peer.send(apply.clone());
+    assert_eq!(peer.receive()["result"]["applied"], json!(false));
+    let answering = thread::spawn(move || {
+        let request = peer.expect("workspace/executeCommand");
+        assert_eq!(request["params"], json!({"command": "tidy", "arguments": [1]}));
+        for is_applied in [true, false] {
+            peer.send(apply.clone());
+            let answer = peer.receive();
+            assert_eq!((&answer["id"], &answer["result"]["applied"]), (&json!(9), &json!(is_applied)));
+        }
+        peer.answer(&request, Value::Null);
+        peer
+    });
+    let deciding = thread::spawn(move || {
+        for decision in [Ok(()), Err("changed".to_owned())] {
+            let proposal = proposals.recv_timeout(TIMEOUT).unwrap();
+            assert_eq!(proposal.files[0].edits[0].text, "x");
+            proposal.reply.send(decision);
+        }
+    });
+    let command = ServerHandle { path, handle: json!({"title": "Tidy", "command": "tidy", "arguments": [1]}) };
+    assert_eq!(question(|reply| fixture.server.run_command(command, reply)), Ok(()));
+    answering.join().unwrap();
+    deciding.join().unwrap();
 }

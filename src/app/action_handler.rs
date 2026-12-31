@@ -106,6 +106,8 @@ impl HermuxApp {
             Action::ReopenWithEncoding { id, encoding } => self.reopen_with_encoding(id, encoding),
             Action::SaveWithEncoding { id, encoding, has_bom } => self.save_with_encoding(id, encoding, has_bom),
             Action::SaveDespiteLosses(id) => self.save_despite_losses(id),
+            Action::RunCodeAction(action) => self.run_code_action(action),
+            Action::CloseReferences => self.close_references(),
             Action::SetIndentation { uses_spaces, width } => {
                 if let Some(buffer) = self.active_buffer_id().and_then(|id| self.buffers.get_mut(id)) {
                     buffer.indentation = Indentation { uses_spaces, width };

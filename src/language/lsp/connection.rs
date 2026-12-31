@@ -11,6 +11,7 @@ use super::documents::SyncedDocuments;
 use super::messages::write_message;
 use super::questions::{AskedQuestion, Question};
 use crate::editor::text_encoding::TextEncoding;
+use crate::language::reply::Pending;
 use crate::process::launcher::RunningProcess;
 
 /// A running server and what it still owes an answer to.
@@ -27,6 +28,8 @@ pub struct Connection {
     /// Some servers tell when they are still loading a project and can only guess.
     pub is_loading_project: bool,
     pub documents: SyncedDocuments,
+    /// Requests of the server whose edits wait for a decision.
+    pub proposed_edits: Vec<(Value, Pending<()>)>,
 }
 
 pub enum PendingAnswer {
@@ -51,6 +54,7 @@ impl Connection {
             abilities: Abilities::default(),
             is_loading_project: false,
             documents: SyncedDocuments::new(fallback_encoding),
+            proposed_edits: Vec::new(),
         }
     }
 
@@ -75,6 +79,9 @@ impl Connection {
     }
 
     fn send_question(&mut self, question: Question, attempts: usize) {
+        let Some(question) = question.answer_from_known(&self.abilities, &self.documents) else {
+            return;
+        };
         if let Some(obstacle) = question.obstacle(&self.abilities) {
             question.refuse(obstacle);
             return;
@@ -127,6 +134,24 @@ impl Connection {
         }
     }
 
+    pub fn is_running_command(&self) -> bool {
+        self.pending.values().any(|pending| matches!(pending, PendingAnswer::Question(asked) if asked.is_command()))
+    }
+
+    /// Tells the server which of the proposed edits have been made.
+    pub fn report_decided_edits(&mut self) {
+        for (id, pending) in std::mem::take(&mut self.proposed_edits) {
+            match pending.poll() {
+                Some(decision) => self.answer(&id, edit_result(decision)),
+                None => self.proposed_edits.push((id, pending)),
+            }
+        }
+    }
+
+    pub fn answer(&mut self, id: &Value, result: Value) {
+        self.write(&json!({"jsonrpc": "2.0", "id": id, "result": result}));
+    }
+
     pub fn stop(mut self) {
         let id = self.last_id + 1;
         self.write(&json!({"jsonrpc": "2.0", "id": id, "method": "shutdown"}));
@@ -135,5 +160,12 @@ impl Connection {
         if let Some(mut process) = self.process.take() {
             thread::spawn(move || process.wait_or_kill());
         }
+    }
+}
+
+pub fn edit_result(decision: Result<(), String>) -> Value {
+    match decision {
+        Ok(()) => json!({"applied": true}),
+        Err(reason) => json!({"applied": false, "failureReason": reason}),
     }
 }

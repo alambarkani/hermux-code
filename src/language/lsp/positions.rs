@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use crate::language::text::TextPosition;
 
 /// A position as the protocol counts it: characters are UTF-16 units.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct LspPosition {
     pub line: usize,
     pub character: usize,

@@ -49,6 +49,7 @@ codicons! {
     REPLACE = '\u{eb3d}',
     REPLACE_ALL = '\u{eb3c}',
     SEARCH = '\u{ea6d}',
+    REFERENCES = '\u{eb36}',
     SETTINGS = '\u{eb51}',
     SHIELD = '\u{eb53}',
     SOURCE_CONTROL = '\u{ea68}',

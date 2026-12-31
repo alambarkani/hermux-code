@@ -46,7 +46,7 @@ impl HermuxApp {
             Command::ManageFolderTrust => self.manage_folder_trust(),
             Command::Save => {
                 if let Some(id) = self.active_buffer_id() {
-                    self.save_buffer(id);
+                    self.format_and_save(id);
                 }
             }
             Command::SaveAs => {
@@ -54,9 +54,7 @@ impl HermuxApp {
                     self.save_buffer_as(id);
                 }
             }
-            Command::SaveAll => {
-                self.save_all();
-            }
+            Command::SaveAll => self.format_and_save_all(),
             Command::RevertFile => {
                 if let Some(id) = self.active_buffer_id() {
                     self.reload_buffer(id);
@@ -89,12 +87,15 @@ impl HermuxApp {
             Command::FindInFiles => self.show_search(false),
             Command::ReplaceInFiles => self.show_search(true),
             Command::RenameSymbol => self.start_symbol_rename(),
+            Command::FormatDocument => self.format_active_file(),
+            Command::ShowQuickFixes => self.show_code_actions(),
             Command::ShowSuggestions => self.request_suggestions(),
             Command::ShowParameters => self.request_parameters(),
             Command::GoToNextProblem => self.go_to_problem(true),
             Command::GoToPreviousProblem => self.go_to_problem(false),
             Command::ShowProblems => self.choose_problem(),
             Command::GoToDefinition => self.go_to_definition(),
+            Command::FindReferences => self.find_references(),
             Command::ShowExplanation => self.request_explanation(),
             Command::CommandPalette => self.quick_input = Some(QuickInput::anything(">")),
             Command::ShowExplorer => self.show_side_view(SideView::Explorer),
@@ -345,7 +346,7 @@ impl HermuxApp {
         }
     }
 
-    fn show_side_view(&mut self, view: SideView) {
+    pub(super) fn show_side_view(&mut self, view: SideView) {
         self.side_view = view;
         self.is_sidebar_visible = true;
     }

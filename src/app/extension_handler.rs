@@ -182,6 +182,9 @@ impl HermuxApp {
     }
 
     fn stop_language_servers(&mut self) {
+        self.finish_waiting_saves();
+        self.formatting.clear();
+        self.references.give_up();
         self.language_servers = LanguageServers::default();
         self.document_sync.reset();
         self.language_reports = None;
@@ -202,9 +205,10 @@ impl HermuxApp {
         for config in self.extensions.extensions.iter().flat_map(|extension| extension.configured_servers(&self.extension_settings)) {
             servers.register(Arc::new(LspServer::new(config, workspace())));
         }
-        let (send_tokens, send_problems, reports) = LanguageReports::new(&self.context);
+        let (send_tokens, send_problems, propose_edits, reports) = LanguageReports::new(&self.context);
         servers.send_tokens_to(&send_tokens);
         servers.send_problems_to(&send_problems);
+        servers.propose_edits_to(&propose_edits);
         self.stop_language_servers();
         self.language_reports = Some(reports);
         self.language_servers = servers;

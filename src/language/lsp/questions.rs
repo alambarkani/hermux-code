@@ -4,18 +4,22 @@ use ropey::Rope;
 use serde_json::{Value, json};
 
 use super::abilities::Abilities;
+use super::code_actions::{self, read_code_actions, read_steps};
 use super::code_info::{read_explanation, read_parameter_hints};
-use super::definition::read_definitions;
 use super::documents::SyncedDocuments;
-use super::edits::read_workspace_edit;
+use super::edits::read_rename;
+use super::formatting::{formatting_options, read_formatting};
+use super::locations::read_locations;
 use super::positions::PositionConverter;
 use super::suggestions::{read_details, read_suggestions};
+use crate::language::code_actions::{CodeAction, CodeActionRequest, CodeActionSteps, ServerHandle};
 use crate::language::code_info::ParameterHints;
-use crate::language::definition::Definition;
+use crate::language::formatting::FormattingRequest;
+use crate::language::locations::CodeLocation;
 use crate::language::rename::{RenameReply, RenameRequest};
 use crate::language::reply::Reply;
 use crate::language::suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions};
-use crate::language::text::{CodePosition, TextPosition};
+use crate::language::text::{CodePosition, TextEdit, TextPosition};
 
 const MAX_ATTEMPTS: usize = 10;
 const TRIGGERED_BY_REQUEST: u8 = 1;
@@ -27,8 +31,13 @@ pub enum Question {
     Suggest(SuggestionRequest, Reply<Suggestions>),
     DescribeSuggestion(DetailsRequest, Reply<SuggestionDetails>),
     Explain(CodePosition, Reply<Option<String>>),
-    FindDefinitions(CodePosition, Reply<Vec<Definition>>),
+    FindDefinitions(CodePosition, Reply<Vec<CodeLocation>>),
+    FindReferences(CodePosition, Reply<Vec<CodeLocation>>),
     ParameterHints(CodePosition, Reply<Option<ParameterHints>>),
+    Format(FormattingRequest, Reply<Vec<TextEdit>>),
+    FindCodeActions(CodeActionRequest, Reply<Vec<CodeAction>>),
+    ResolveCodeAction(ServerHandle, Reply<CodeActionSteps>),
+    RunCommand(ServerHandle, Reply<()>),
 }
 
 /// A question as the protocol asks it.
@@ -42,7 +51,11 @@ pub struct AskedQuestion {
 impl Question {
     /// Whether to wait for a server that is still starting. Other answers would come too late.
     pub fn is_worth_waiting(&self) -> bool {
-        matches!(self, Self::Rename(..) | Self::FindDefinitions(..))
+        match self {
+            Self::Rename(..) | Self::FindDefinitions(..) | Self::FindReferences(..) | Self::FindCodeActions(..) => true,
+            Self::Format(request, _) => request.waits_for_server,
+            _ => false,
+        }
     }
 
     pub fn refuse(self, reason: &str) {
@@ -53,7 +66,12 @@ impl Question {
             Self::DescribeSuggestion(_, reply) => reply.send(Err(reason)),
             Self::Explain(_, reply) => reply.send(Err(reason)),
             Self::FindDefinitions(_, reply) => reply.send(Err(reason)),
+            Self::FindReferences(_, reply) => reply.send(Err(reason)),
             Self::ParameterHints(_, reply) => reply.send(Err(reason)),
+            Self::Format(_, reply) => reply.send(Err(reason)),
+            Self::FindCodeActions(_, reply) => reply.send(Err(reason)),
+            Self::ResolveCodeAction(_, reply) => reply.send(Err(reason)),
+            Self::RunCommand(_, reply) => reply.send(Err(reason)),
         }
     }
 
@@ -72,6 +90,19 @@ impl Question {
             Self::ParameterHints(..) => {
                 (abilities.can_hint_parameters, "This language server does not know about parameters.")
             }
+            Self::FindReferences(..) => {
+                (abilities.can_find_references, "This language server does not find references.")
+            }
+            Self::Format(..) => (abilities.can_format, "This language server cannot format."),
+            Self::FindCodeActions(..) => {
+                (abilities.can_offer_code_actions, "This language server offers no quick fixes.")
+            }
+            Self::ResolveCodeAction(..) => (true, ""),
+            Self::RunCommand(command, _) => {
+                let name = command.handle["command"].as_str();
+                let is_known = name.is_some_and(|name| abilities.commands.iter().any(|known| known == name));
+                (is_known, "This needs a command that neither the language server nor HermuxCode has.")
+            }
         };
         (!is_able).then_some(obstacle)
     }
@@ -83,7 +114,12 @@ impl Question {
             Self::DescribeSuggestion(..) => "completionItem/resolve",
             Self::Explain(..) => "textDocument/hover",
             Self::FindDefinitions(..) => "textDocument/definition",
+            Self::FindReferences(..) => "textDocument/references",
             Self::ParameterHints(..) => "textDocument/signatureHelp",
+            Self::Format(..) => "textDocument/formatting",
+            Self::FindCodeActions(..) => "textDocument/codeAction",
+            Self::ResolveCodeAction(..) => "codeAction/resolve",
+            Self::RunCommand(..) => "workspace/executeCommand",
         }
     }
 
@@ -111,6 +147,37 @@ impl Question {
             Self::Explain(place, _) | Self::FindDefinitions(place, _) | Self::ParameterHints(place, _) => {
                 at(&place.path, place.position)
             }
+            Self::FindReferences(place, _) => {
+                let mut parameters = at(&place.path, place.position)?;
+                parameters["context"] = json!({"includeDeclaration": true});
+                Some(parameters)
+            }
+            Self::Format(request, _) => Some(json!({
+                "textDocument": {"uri": documents.uri(&request.path)?},
+                "options": formatting_options(request),
+            })),
+            Self::FindCodeActions(request, _) => code_actions::request_parameters(request, documents),
+            Self::ResolveCodeAction(action, _) => Some(action.handle.clone()),
+            Self::RunCommand(command, _) => {
+                let mut parameters = json!({"command": command.handle["command"]});
+                if command.handle["arguments"].is_array() {
+                    parameters["arguments"] = command.handle["arguments"].clone();
+                }
+                Some(parameters)
+            }
+        }
+    }
+
+    /// Answers what the server has already told, and returns everything else.
+    pub fn answer_from_known(self, abilities: &Abilities, documents: &SyncedDocuments) -> Option<Self> {
+        match self {
+            Self::ResolveCodeAction(action, reply)
+                if code_actions::is_complete(&action.handle) || !abilities.can_complete_code_actions =>
+            {
+                reply.send(read_steps(action.handle, documents));
+                None
+            }
+            question => Some(question),
         }
     }
 
@@ -124,14 +191,22 @@ impl Question {
             Self::Rename(request, _) => &request.path,
             Self::Suggest(request, _) => &request.at.path,
             Self::DescribeSuggestion(request, _) => &request.path,
-            Self::Explain(place, _) | Self::FindDefinitions(place, _) | Self::ParameterHints(place, _) => {
-                &place.path
-            }
+            Self::Explain(place, _)
+            | Self::FindDefinitions(place, _)
+            | Self::FindReferences(place, _)
+            | Self::ParameterHints(place, _) => &place.path,
+            Self::Format(request, _) => &request.path,
+            Self::FindCodeActions(request, _) => &request.path,
+            Self::ResolveCodeAction(handle, _) | Self::RunCommand(handle, _) => &handle.path,
         }
     }
 }
 
 impl AskedQuestion {
+    pub fn is_command(&self) -> bool {
+        matches!(self.question, Question::RunCommand(..))
+    }
+
     pub fn attempts(&self) -> usize {
         self.attempts
     }
@@ -149,15 +224,21 @@ impl AskedQuestion {
     pub fn answer(self, result: Result<Value, String>, documents: &SyncedDocuments) {
         let text = self.text;
         match self.question {
-            Question::Rename(_, reply) => reply.send(result.and_then(|edit| read_workspace_edit(edit, documents))),
+            Question::Rename(_, reply) => reply.send(result.and_then(|edit| read_rename(edit, documents))),
             Question::Suggest(_, reply) => reply.send(result.and_then(|answer| read_suggestions(answer, text))),
             Question::DescribeSuggestion(_, reply) => {
                 reply.send(result.and_then(|answer| read_details(answer, &PositionConverter::new(&text))));
             }
             Question::Explain(_, reply) => reply.send(result.map(|answer| read_explanation(&answer))),
-            Question::FindDefinitions(_, reply) => {
-                reply.send(result.map(|answer| read_definitions(answer, documents)));
+            Question::FindDefinitions(_, reply) | Question::FindReferences(_, reply) => {
+                reply.send(result.map(|answer| read_locations(answer, documents)));
             }
+            Question::Format(_, reply) => reply.send(result.and_then(|answer| read_formatting(answer, &text))),
+            Question::FindCodeActions(_, reply) => reply.send(result.map(read_code_actions)),
+            Question::ResolveCodeAction(_, reply) => {
+                reply.send(result.and_then(|action| read_steps(action, documents)));
+            }
+            Question::RunCommand(_, reply) => reply.send(result.map(|_| ())),
             Question::ParameterHints(_, reply) => reply.send(result.map(|answer| read_parameter_hints(&answer))),
         }
     }

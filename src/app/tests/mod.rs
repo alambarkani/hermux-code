@@ -1,4 +1,5 @@
 mod code_assist;
+mod code_changes;
 mod driver;
 mod editing;
 mod encodings;

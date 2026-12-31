@@ -9,6 +9,7 @@ mod encoding_handler;
 mod extension_handler;
 mod file_handler;
 mod folder_trust;
+mod formatting;
 mod action_handler;
 mod activity;
 pub mod keymap;
@@ -16,6 +17,7 @@ mod language_reports;
 mod language_sync;
 mod layout;
 mod navigation;
+mod open_files_snapshot;
 mod open_folder;
 mod problems;
 mod recovery;
@@ -37,6 +39,7 @@ use action::{Action, AfterQuitting};
 use buffer_store::BufferStore;
 use code_assist::{CodeAssist, ShownEditor};
 use editor_groups::EditorGroups;
+use formatting::FormattingSession;
 use keymap::Keymap;
 use language_reports::LanguageReports;
 use language_sync::DocumentSync;
@@ -61,6 +64,7 @@ use crate::ui::dialog::Dialog;
 use crate::ui::notifications::Notifications;
 use crate::ui::panels::explorer::ExplorerPanel;
 use crate::ui::panels::extensions::ExtensionsPanel;
+use crate::ui::panels::references::ReferencesPanel;
 use crate::ui::panels::search::SearchPanel;
 use crate::ui::panels::source_control::SourceControlPanel;
 use crate::ui::panels::terminal::TerminalPanel;
@@ -106,6 +110,7 @@ pub struct HermuxApp {
     panel_placement: PanelPlacement,
     explorer: ExplorerPanel,
     search: SearchPanel,
+    references: ReferencesPanel,
     source_control: SourceControlPanel,
     extensions_panel: ExtensionsPanel,
     terminals: TerminalPanel,
@@ -113,6 +118,7 @@ pub struct HermuxApp {
     quick_input: Option<QuickInput>,
     symbol_rename: Option<SymbolRename>,
     code_assist: CodeAssist,
+    formatting: Vec<FormattingSession>,
     shown_editor: Option<ShownEditor>,
     dialog: Option<Dialog>,
     notifications: Notifications,
@@ -168,12 +174,14 @@ impl HermuxApp {
             panel_placement: session.panel_placement,
             explorer: ExplorerPanel::default(),
             search: SearchPanel::default(),
+            references: ReferencesPanel::default(),
             source_control: SourceControlPanel::default(),
             extensions_panel: ExtensionsPanel::default(),
             terminals: TerminalPanel::default(),
             quick_input: None,
             symbol_rename: None,
             code_assist: CodeAssist::default(),
+            formatting: Vec::new(),
             shown_editor: None,
             dialog: None,
             notifications: Notifications::default(),

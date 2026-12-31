@@ -93,6 +93,7 @@ impl HermuxApp {
 
     /// Closes tabs, asking first when that would lose changes.
     pub(super) fn close_tabs(&mut self, group: usize, tabs: Vec<usize>) {
+        self.finish_waiting_saves();
         let mut unsaved = Vec::new();
         for tab in tabs.into_iter().rev() {
             let Some(content) = self.groups.iter().nth(group).and_then(|group| group.tabs.get(tab)) else {

@@ -82,7 +82,8 @@ impl HermuxApp {
                 let changes = repository
                     .and_then(GitRepository::status)
                     .map_or(0, |status| status.change_count());
-                activity_bar::show(ui, &self.theme, &self.keymap, active, changes, &mut self.actions);
+                let has_references = self.references.is_in_use();
+                activity_bar::show(ui, &self.theme, &self.keymap, active, changes, has_references, &mut self.actions);
             })
             .response
             .rect
@@ -185,6 +186,7 @@ impl HermuxApp {
                 let decoding = Decoding::Detected { fallback: self.settings.fallback_encoding };
                 self.search.show(ui, theme, root, decoding, actions);
             }
+            SideView::References => self.references.show(ui, theme, actions),
             SideView::SourceControl => {
                 let repository = self.folder.as_ref().map(|folder| &folder.repository);
                 self.source_control.show(ui, theme, &self.keymap, repository, actions);
@@ -418,9 +420,10 @@ fn show_conflict_bar(ui: &mut Ui, id: crate::editor::buffer::BufferId, actions: 
 
 fn show_editor_menu(ui: &mut Ui, keymap: &Keymap, actions: &mut Vec<Action>) {
     ui.set_min_width(240.0);
-    let sections: [&[Command]; 3] = [
+    let sections: [&[Command]; 4] = [
         &[Command::Cut, Command::Copy, Command::Paste],
-        &[Command::GoToDefinition, Command::ShowExplanation, Command::RenameSymbol, Command::SelectNextOccurrence, Command::ToggleLineComment, Command::GoToSymbol],
+        &[Command::GoToDefinition, Command::FindReferences, Command::ShowExplanation],
+        &[Command::ShowQuickFixes, Command::RenameSymbol, Command::FormatDocument, Command::SelectNextOccurrence, Command::ToggleLineComment, Command::GoToSymbol],
         &[Command::GitShowChanges, Command::CommandPalette],
     ];
     for (index, commands) in sections.into_iter().enumerate() {

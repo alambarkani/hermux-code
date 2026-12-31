@@ -1,6 +1,7 @@
 pub mod buffer;
 mod code_words;
 pub mod document;
+pub mod edit_narrowing;
 pub mod editing;
 pub mod find;
 pub mod highlighter;

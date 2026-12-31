@@ -32,6 +32,7 @@ pub struct Settings {
     pub breadcrumbs: bool,
     pub indent_guides: bool,
     pub auto_save: bool,
+    pub format_on_save: bool,
     pub trim_trailing_whitespace: bool,
     /// For files that are neither UTF-8 nor UTF-16.
     #[serde(deserialize_with = "code_page_or_default")]
@@ -56,6 +57,7 @@ impl Default for Settings {
             breadcrumbs: true,
             indent_guides: true,
             auto_save: false,
+            format_on_save: false,
             trim_trailing_whitespace: false,
             fallback_encoding: TextEncoding::WESTERN,
             terminal_shell: String::new(),

@@ -1,11 +1,13 @@
 //! Talks to language servers that run as programs of their own, in the Language Server Protocol.
 
 mod abilities;
+mod code_actions;
 mod code_info;
 mod connection;
-mod definition;
 mod documents;
 mod edits;
+mod formatting;
+mod locations;
 mod messages;
 mod positions;
 mod problems;
@@ -24,13 +26,15 @@ use std::thread;
 use crossbeam_channel::{Sender, unbounded};
 use serde_json::Value;
 
+use super::code_actions::{CodeAction, CodeActionRequest, CodeActionSteps, EditProposalReceiver, ServerHandle};
 use super::code_info::ParameterHints;
-use super::definition::Definition;
+use super::formatting::FormattingRequest;
+use super::locations::CodeLocation;
 use super::problems::ProblemReceiver;
 use super::rename::{RenameReply, RenameRequest};
 use super::reply::Reply;
 use super::suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions, TypingTriggers};
-use super::text::CodePosition;
+use super::text::{CodePosition, TextEdit};
 use super::tokens::{TokenKind, TokenReceiver};
 use super::{LanguageServer, OpenDocument};
 use crate::editor::text_encoding::TextEncoding;
@@ -142,11 +146,35 @@ impl LanguageServer for LspServer {
         self.send(Event::Ask(Question::Explain(at, reply)));
     }
 
-    fn find_definitions(&self, at: CodePosition, reply: Reply<Vec<Definition>>) {
+    fn find_definitions(&self, at: CodePosition, reply: Reply<Vec<CodeLocation>>) {
         self.send(Event::Ask(Question::FindDefinitions(at, reply)));
     }
 
     fn parameter_hints(&self, at: CodePosition, reply: Reply<Option<ParameterHints>>) {
         self.send(Event::Ask(Question::ParameterHints(at, reply)));
+    }
+
+    fn find_references(&self, at: CodePosition, reply: Reply<Vec<CodeLocation>>) {
+        self.send(Event::Ask(Question::FindReferences(at, reply)));
+    }
+
+    fn format(&self, request: FormattingRequest, reply: Reply<Vec<TextEdit>>) {
+        self.send(Event::Ask(Question::Format(request, reply)));
+    }
+
+    fn find_code_actions(&self, request: CodeActionRequest, reply: Reply<Vec<CodeAction>>) {
+        self.send(Event::Ask(Question::FindCodeActions(request, reply)));
+    }
+
+    fn resolve_code_action(&self, action: ServerHandle, reply: Reply<CodeActionSteps>) {
+        self.send(Event::Ask(Question::ResolveCodeAction(action, reply)));
+    }
+
+    fn run_command(&self, command: ServerHandle, reply: Reply<()>) {
+        self.send(Event::Ask(Question::RunCommand(command, reply)));
+    }
+
+    fn propose_edits_to(&self, receiver: EditProposalReceiver) {
+        self.send(Event::ProposeEditsTo(receiver));
     }
 }

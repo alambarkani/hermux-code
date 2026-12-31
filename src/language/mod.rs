@@ -1,7 +1,9 @@
 //! The connection to language servers. The editor has none itself: extensions bring them.
 
+pub mod code_actions;
 pub mod code_info;
-pub mod definition;
+pub mod formatting;
+pub mod locations;
 pub mod lsp;
 pub mod problems;
 pub mod rename;
@@ -16,13 +18,15 @@ use std::sync::Arc;
 
 use ropey::Rope;
 
+use code_actions::{CodeAction, CodeActionRequest, CodeActionSteps, EditProposalReceiver, ServerHandle};
 use code_info::ParameterHints;
-use definition::Definition;
+use formatting::FormattingRequest;
+use locations::CodeLocation;
 use problems::ProblemReceiver;
 use rename::{RenameReply, RenameRequest};
 use reply::Reply;
 use suggestions::{DetailsRequest, SuggestionDetails, SuggestionRequest, Suggestions, TypingTriggers};
-use text::CodePosition;
+use text::{CodePosition, TextEdit};
 use tokens::TokenReceiver;
 
 /// The text of an open file, which may have unsaved changes.
@@ -80,7 +84,12 @@ pub trait LanguageServer: Send + Sync {
     }
 
     /// Answers with nothing if the name is unknown.
-    fn find_definitions(&self, _at: CodePosition, reply: Reply<Vec<Definition>>) {
+    fn find_definitions(&self, _at: CodePosition, reply: Reply<Vec<CodeLocation>>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Finds where a name is used and defined, in all files of the project.
+    fn find_references(&self, _at: CodePosition, reply: Reply<Vec<CodeLocation>>) {
         reply.send(Err(NOT_SUPPORTED.to_owned()));
     }
 
@@ -88,6 +97,29 @@ pub trait LanguageServer: Send + Sync {
     fn parameter_hints(&self, _at: CodePosition, reply: Reply<Option<ParameterHints>>) {
         reply.send(Err(NOT_SUPPORTED.to_owned()));
     }
+
+    /// Answers without edits if the layout is already as it should be.
+    fn format(&self, _request: FormattingRequest, reply: Reply<Vec<TextEdit>>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Tells what can be done with a part of the code, the best first.
+    fn find_code_actions(&self, _request: CodeActionRequest, reply: Reply<Vec<CodeAction>>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Finds out what an action does, as long as no open document has changed since it was offered.
+    fn resolve_code_action(&self, _action: ServerHandle, reply: Reply<CodeActionSteps>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Runs the command of an action after its edits have been made. Answers once it is done.
+    fn run_command(&self, _command: ServerHandle, reply: Reply<()>) {
+        reply.send(Err(NOT_SUPPORTED.to_owned()));
+    }
+
+    /// Commands propose the edits that they want to make here.
+    fn propose_edits_to(&self, _receiver: EditProposalReceiver) {}
 }
 
 #[derive(Default)]
@@ -127,6 +159,12 @@ impl LanguageServers {
     pub fn send_problems_to(&self, receiver: &ProblemReceiver) {
         for server in &self.servers {
             server.send_problems_to(Arc::clone(receiver));
+        }
+    }
+
+    pub fn propose_edits_to(&self, receiver: &EditProposalReceiver) {
+        for server in &self.servers {
+            server.propose_edits_to(Arc::clone(receiver));
         }
     }
 

@@ -41,7 +41,7 @@ const MENUS: &[Menu] = &[
             &[Command::Find, Command::Replace],
             &[Command::FindInFiles, Command::ReplaceInFiles],
             &[Command::ShowSuggestions, Command::ShowParameters, Command::ShowExplanation],
-            &[Command::RenameSymbol, Command::ToggleLineComment],
+            &[Command::ShowQuickFixes, Command::RenameSymbol, Command::FormatDocument, Command::ToggleLineComment],
         ],
     ),
     (
@@ -68,7 +68,7 @@ const MENUS: &[Menu] = &[
         "Go",
         &[
             &[Command::GoBack, Command::GoForward],
-            &[Command::QuickOpen, Command::GoToSymbol, Command::GoToDefinition, Command::GoToLine, Command::GoToBracket],
+            &[Command::QuickOpen, Command::GoToSymbol, Command::GoToDefinition, Command::FindReferences, Command::GoToLine, Command::GoToBracket],
             &[Command::ShowProblems, Command::GoToNextProblem, Command::GoToPreviousProblem],
             &[Command::NextEditor, Command::PreviousEditor],
         ],

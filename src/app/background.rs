@@ -48,6 +48,7 @@ impl HermuxApp {
         self.sync_settled_documents();
         self.poll_language_reports();
         self.poll_symbol_rename();
+        self.poll_formatting();
         self.poll_updates();
         self.poll_marketplace();
         self.update_background_programs();
@@ -279,6 +280,7 @@ impl HermuxApp {
         if !self.context.input(|input| input.viewport().close_requested()) || self.may_close {
             return;
         }
+        self.finish_waiting_saves();
         if !self.buffers.unsaved().is_empty() {
             self.context.send_viewport_cmd(ViewportCommand::CancelClose);
             self.ask_to_save_before_quitting(AfterQuitting::StayClosed);

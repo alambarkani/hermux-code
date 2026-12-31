@@ -1,5 +1,7 @@
 pub mod explorer;
 pub mod extensions;
+mod match_list;
+pub mod references;
 pub mod search;
 pub mod source_control;
 pub mod terminal;

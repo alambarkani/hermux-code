@@ -1,15 +1,14 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde::de::IgnoredAny;
 use serde_json::Value;
 use url::Url;
 
 use super::documents::{SyncedDocuments, path_of};
 use super::positions::{LspPosition, PositionConverter};
-use crate::language::rename::{FileEdits, RenameAnswer};
-use crate::language::text::TextEdit;
+use crate::language::text::{FileEdits, TextEdit};
 use crate::workspace::is_same_path;
 
 #[derive(Deserialize)]
@@ -42,10 +41,17 @@ pub struct LspTextEdit {
     pub new_text: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct LspRange {
     pub start: LspPosition,
     pub end: LspPosition,
+}
+
+impl LspRange {
+    /// Whether they overlap or meet.
+    pub fn touches(&self, other: &Self) -> bool {
+        self.start <= other.end && other.start <= self.end
+    }
 }
 
 /// `None` if one of the edits does not fit the text.
@@ -63,7 +69,7 @@ pub fn convert_edits(edits: Vec<LspTextEdit>, converter: &PositionConverter) -> 
 }
 
 /// Reads the changes that a server wants to make, with positions as the editor counts them.
-pub fn read_workspace_edit(edit: Value, documents: &SyncedDocuments) -> RenameAnswer {
+pub fn read_workspace_edit(edit: Value, documents: &SyncedDocuments) -> Result<Vec<FileEdits>, String> {
     let edit: Option<WorkspaceEdit> =
         serde_json::from_value(edit).map_err(|error| format!("The language server sent a broken answer: {error}"))?;
     let mut files: Vec<(PathBuf, Vec<LspTextEdit>)> = Vec::new();
@@ -76,10 +82,16 @@ pub fn read_workspace_edit(edit: Value, documents: &SyncedDocuments) -> RenameAn
         }
     }
     files.retain(|(_, edits)| !edits.is_empty());
+    files.into_iter().map(|(path, edits)| convert_file(path, edits, documents)).collect()
+}
+
+/// A rename always changes something.
+pub fn read_rename(edit: Value, documents: &SyncedDocuments) -> Result<Vec<FileEdits>, String> {
+    let files = read_workspace_edit(edit, documents)?;
     if files.is_empty() {
         return Err("The language server found nothing to change.".to_owned());
     }
-    files.into_iter().map(|(path, edits)| convert_file(path, edits, documents)).collect()
+    Ok(files)
 }
 
 fn changed_files(edit: WorkspaceEdit) -> Result<Vec<(Url, Vec<LspTextEdit>)>, String> {
@@ -141,7 +153,7 @@ mod tests {
 
     #[test]
     fn unusable_answers_are_explained() {
-        let explain = |answer| read_workspace_edit(answer, &SyncedDocuments::default()).unwrap_err();
+        let explain = |answer| read_rename(answer, &SyncedDocuments::default()).unwrap_err();
         assert!(explain(Value::Null).contains("nothing to change"));
         assert!(explain(json!({"changes": {}})).contains("nothing to change"));
         assert!(explain(json!({"changes": 1})).contains("broken answer"));

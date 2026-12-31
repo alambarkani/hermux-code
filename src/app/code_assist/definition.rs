@@ -1,7 +1,7 @@
 use crate::app::HermuxApp;
 use crate::app::action::{Action, Location};
 use crate::editor::buffer::BufferId;
-use crate::language::definition::Definition;
+use crate::language::locations::CodeLocation;
 use crate::language::reply::Pending;
 use crate::language::text::TextPosition;
 use crate::ui::quick_input::{Choice, QuickInput};
@@ -13,7 +13,7 @@ use super::Moment;
 pub(super) struct DefinitionSearch {
     buffer: BufferId,
     moment: Moment,
-    pending: Pending<Vec<Definition>>,
+    pending: Pending<Vec<CodeLocation>>,
 }
 
 impl HermuxApp {
@@ -53,7 +53,7 @@ impl HermuxApp {
         };
         let (line, column) = buffer.document.line_and_column(search.moment.cursor);
         let cursor = TextPosition { line, column };
-        let is_here = |definition: &Definition| {
+        let is_here = |definition: &CodeLocation| {
             let is_same_file = buffer.document.path().is_some_and(|path| is_same_path(path, &definition.path));
             is_same_file && (definition.start..=definition.end).contains(&cursor)
         };
@@ -66,7 +66,7 @@ impl HermuxApp {
     }
 }
 
-fn open(definition: &Definition) -> Action {
+fn open(definition: &CodeLocation) -> Action {
     let TextPosition { line, column } = definition.start;
     Action::OpenFile {
         path: definition.path.clone(),
@@ -75,13 +75,13 @@ fn open(definition: &Definition) -> Action {
     }
 }
 
-fn choices(definitions: &[Definition]) -> Vec<Choice> {
+fn choices(definitions: &[CodeLocation]) -> Vec<Choice> {
     definitions
         .iter()
         .map(|definition| {
             let file = definition.path.file_name().unwrap_or_default().to_string_lossy();
             Choice {
-                label: definition.code.clone(),
+                label: definition.line_text.trim().to_owned(),
                 detail: format!("{file}:{}", definition.start.line + 1),
                 action: open(definition),
             }

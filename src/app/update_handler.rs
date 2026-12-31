@@ -75,6 +75,7 @@ impl HermuxApp {
 
     /// Closes the window and starts the program again, after asking about unsaved changes.
     pub(super) fn restart(&mut self) {
+        self.finish_waiting_saves();
         if self.buffers.unsaved().is_empty() {
             self.quit(AfterQuitting::Restart);
         } else {

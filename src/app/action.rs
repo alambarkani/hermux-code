@@ -9,6 +9,7 @@ use crate::docking::{DockPanel, Edge, TabDropTarget, TabPosition};
 use crate::editor::buffer::BufferId;
 use crate::editor::text_encoding::TextEncoding;
 use crate::git::{FileChange, GitOperation};
+use crate::language::code_actions::CodeAction;
 use crate::settings::Settings;
 use crate::theme::ThemeKind;
 use crate::ui::extension_page::ExtensionSection;
@@ -84,6 +85,9 @@ pub enum Action {
     SaveWithEncoding { id: BufferId, encoding: TextEncoding, has_bom: bool },
     /// Replaces bytes of the file that could not be read.
     SaveDespiteLosses(BufferId),
+    /// One of those that were offered last.
+    RunCodeAction(CodeAction),
+    CloseReferences,
     SetIndentation { uses_spaces: bool, width: usize },
     /// Extensions are named by their folder, which is also their id in the marketplace.
     OpenExtension { id: String, section: ExtensionSection },

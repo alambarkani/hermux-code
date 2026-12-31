@@ -11,7 +11,7 @@ use crate::app::HermuxApp;
 use crate::app::action::Location;
 use crate::app::command::Command;
 use crate::language::code_info::ParameterHints;
-use crate::language::definition::Definition;
+use crate::language::locations::CodeLocation;
 use crate::language::rename::{RenameReply, RenameRequest};
 use crate::language::reply::Reply;
 use crate::language::suggestions::{
@@ -28,7 +28,7 @@ struct FakeAssistant {
     suggestions: Mutex<Vec<(SuggestionRequest, Reply<Suggestions>)>>,
     details: Mutex<Vec<(DetailsRequest, Reply<SuggestionDetails>)>>,
     parameters: Mutex<Vec<(CodePosition, Reply<Option<ParameterHints>>)>>,
-    definitions: Mutex<Vec<(CodePosition, Reply<Vec<Definition>>)>>,
+    definitions: Mutex<Vec<(CodePosition, Reply<Vec<CodeLocation>>)>>,
 }
 
 impl LanguageServer for FakeAssistant {
@@ -60,7 +60,7 @@ impl LanguageServer for FakeAssistant {
         reply.send(Ok((at.position.line == 0).then(|| "```rust\nfn a()\n```\nExplained".to_owned())));
     }
 
-    fn find_definitions(&self, at: CodePosition, reply: Reply<Vec<Definition>>) {
+    fn find_definitions(&self, at: CodePosition, reply: Reply<Vec<CodeLocation>>) {
         self.definitions.lock().unwrap().push((at, reply));
     }
 
@@ -279,13 +279,13 @@ fn without_a_language_server_only_explicit_requests_are_answered() {
     assert!(driver.app().notifications.texts().iter().any(|text| text.contains("a language server for Rust")));
 }
 
-fn definition(driver: &Driver, file: &str, line: usize, column: usize) -> Definition {
+fn definition(driver: &Driver, file: &str, line: usize, column: usize) -> CodeLocation {
     let start = TextPosition { line, column };
     let end = TextPosition { line, column: column + 1 };
-    Definition { path: driver.path(file), start, end, code: format!("fn in_{line}()") }
+    CodeLocation { path: driver.path(file), start, end, line_text: format!("fn in_{line}()") }
 }
 
-fn answer_definitions(driver: &mut Driver, server: &FakeAssistant, definitions: Vec<Definition>) -> TextPosition {
+fn answer_definitions(driver: &mut Driver, server: &FakeAssistant, definitions: Vec<CodeLocation>) -> TextPosition {
     let (at, reply) = server.definitions.lock().unwrap().remove(0);
     reply.send(Ok(definitions));
     driver.step();

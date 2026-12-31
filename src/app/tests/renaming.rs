@@ -6,8 +6,8 @@ use eframe::egui::{Key, Modifiers};
 use super::driver::Driver;
 use crate::app::action::Location;
 use crate::language::{LanguageServer, OpenDocument};
-use crate::language::rename::{FileEdits, RenameAnswer, RenameReply, RenameRequest};
-use crate::language::text::{TextEdit, TextPosition};
+use crate::language::rename::{RenameAnswer, RenameReply, RenameRequest};
+use crate::language::text::{FileEdits, TextEdit, TextPosition};
 
 /// Stands in for the language server of an extension. The tests decide what it answers.
 #[derive(Default)]

@@ -3,11 +3,11 @@ use std::path::Path;
 use super::HermuxApp;
 use crate::editor::buffer::BufferId;
 use crate::editor::document::{Document, Edit};
+use crate::editor::edit_narrowing::narrow_edits;
 use crate::editor::text_decoding::Decoding;
 use crate::editor::text_encoding::TextEncoding;
 use crate::editor::text_file::{self, FileFormat};
-use crate::language::rename::FileEdits;
-use crate::language::text::{TextEdit, TextPosition};
+use crate::language::text::{FileEdits, TextEdit, TextPosition};
 use crate::workspace::relative_label;
 
 /// The edits of one file, checked against its current text.
@@ -96,7 +96,7 @@ fn save(document: &Document, format: FileFormat) -> Result<(), String> {
 }
 
 /// Sorted edits with offsets, or `None` if they overlap or lie outside of the text.
-fn document_edits(document: &Document, edits: &[TextEdit]) -> Option<Vec<Edit>> {
+pub(super) fn document_edits(document: &Document, edits: &[TextEdit]) -> Option<Vec<Edit>> {
     let offset = |position: TextPosition| {
         let exists = position.line < document.line_count() && position.column <= document.line_length(position.line);
         exists.then(|| document.offset_at(position.line, position.column))
@@ -110,5 +110,5 @@ fn document_edits(document: &Document, edits: &[TextEdit]) -> Option<Vec<Edit>> 
         .collect::<Option<Vec<_>>>()?;
     converted.sort_by_key(|edit| (edit.range.start, edit.range.end));
     let overlaps = converted.windows(2).any(|pair| pair[0].range.end > pair[1].range.start);
-    (!overlaps).then_some(converted)
+    (!overlaps).then(|| narrow_edits(document.rope(), converted))
 }

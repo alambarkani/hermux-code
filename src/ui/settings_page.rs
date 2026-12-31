@@ -64,8 +64,9 @@ fn show_editor(ui: &mut Ui, theme: &ColorTheme, settings: &mut Settings) {
 
 fn show_files(ui: &mut Ui, theme: &ColorTheme, settings: &mut Settings) {
     section_title(ui, "Files");
-    let switches: [(&str, &str, &mut bool); 3] = [
+    let switches: [(&str, &str, &mut bool); 4] = [
         ("Auto Save", "Save files one second after the last change.", &mut settings.auto_save),
+        ("Format on Save", "Let the language server lay out the code when you save. Auto Save leaves it as it is.", &mut settings.format_on_save),
         ("Trim Trailing Whitespace", "Remove spaces at line ends when saving.", &mut settings.trim_trailing_whitespace),
         ("Restore Session", "Open the last folder and files again at startup.", &mut settings.restore_session),
     ];

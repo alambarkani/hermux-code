@@ -11,13 +11,16 @@ use serde_json::{Value, json};
 
 use super::{ServerConfig, Workspace};
 use super::abilities::{Abilities, client_capabilities};
-use super::connection::{Connection, PendingAnswer};
+use super::connection::{Connection, PendingAnswer, edit_result};
 use super::documents::{path_of, uri_of};
+use super::edits::read_workspace_edit;
 use super::messages::read_message;
 use super::problems::read_problems;
 use super::questions::Question;
 use crate::language::OpenDocument;
+use crate::language::code_actions::{EditProposal, EditProposalReceiver};
 use crate::language::problems::{FileProblems, ProblemReceiver};
+use crate::language::reply::Pending;
 use crate::language::suggestions::TypingTriggers;
 use crate::language::tokens::{DocumentTokens, TokenReceiver};
 use crate::process::launcher::{Launch, RunningProcess};
@@ -36,6 +39,9 @@ pub enum Event {
     Ask(Question),
     SendTokensTo(TokenReceiver),
     SendProblemsTo(ProblemReceiver),
+    ProposeEditsTo(EditProposalReceiver),
+    /// The interface has made or refused edits that the server had proposed.
+    EditsDecided(ConnectionId),
     Saved(PathBuf),
     FromServer(ConnectionId, ServerEvent),
     Stop,
@@ -59,6 +65,7 @@ pub struct Worker {
     documents: Vec<OpenDocument>,
     token_receiver: Option<TokenReceiver>,
     problem_receiver: Option<ProblemReceiver>,
+    edit_receiver: Option<EditProposalReceiver>,
     /// Files whose problems would stay forever if the server stopped.
     files_with_problems: HashSet<PathBuf>,
     tokens_due: Option<Instant>,
@@ -86,6 +93,7 @@ impl Worker {
             documents: Vec::new(),
             token_receiver: None,
             problem_receiver: None,
+            edit_receiver: None,
             files_with_problems: HashSet::new(),
             tokens_due: None,
             typing_triggers,
@@ -106,6 +114,12 @@ impl Worker {
                     self.request_tokens();
                 }
                 Event::SendProblemsTo(receiver) => self.problem_receiver = Some(receiver),
+                Event::ProposeEditsTo(receiver) => self.edit_receiver = Some(receiver),
+                Event::EditsDecided(id) => {
+                    if let Some(connection) = self.connection.as_mut().filter(|_| id == self.last_connection) {
+                        connection.report_decided_edits();
+                    }
+                }
                 Event::Saved(path) => self.report_saved_file(&path),
                 Event::FromServer(connection, _) if connection != self.last_connection => {}
                 Event::FromServer(_, ServerEvent::Message(message)) => self.handle_message(message),
@@ -171,10 +185,14 @@ impl Worker {
 
     fn deliver_problems(&mut self, report: &Value) {
         let path = report["uri"].as_str().and_then(|uri| path_of(&uri.parse().ok()?));
-        let (Some(path), Some(connection), Some(receive)) = (path, &self.connection, &self.problem_receiver) else {
+        let (Some(path), Some(connection)) = (path, &mut self.connection) else {
             return;
         };
         let diagnostics = &report["diagnostics"];
+        connection.documents.set_diagnostics(path.clone(), diagnostics.as_array().cloned().unwrap_or_default());
+        let Some(receive) = &self.problem_receiver else {
+            return;
+        };
         let problems = connection.documents.text_or_file(&path).map(|text| {
             let problems = read_problems(diagnostics, &text);
             FileProblems { path: path.clone(), text, problems }
@@ -361,6 +379,28 @@ impl Worker {
         }
     }
 
+    /// Servers may only change files while they run a command that the user has asked for.
+    fn propose_edits(&mut self, id: &Value, edit: Value) {
+        let Some(connection) = &mut self.connection else {
+            return;
+        };
+        let Some(receive) = self.edit_receiver.as_ref().filter(|_| connection.is_running_command()) else {
+            connection.answer(id, edit_result(Err("Nobody has asked for changes.".to_owned())));
+            return;
+        };
+        match read_workspace_edit(edit, &connection.documents) {
+            Ok(files) => {
+                let (events, connection_id) = (self.events.clone(), self.last_connection);
+                let (reply, pending) = Pending::new(move || {
+                    let _ = events.send(Event::EditsDecided(connection_id));
+                });
+                connection.proposed_edits.push((id.clone(), pending));
+                receive(EditProposal { files, reply });
+            }
+            Err(error) => connection.answer(id, edit_result(Err(error))),
+        }
+    }
+
     fn answer_request(&mut self, method: &str, id: &Value, parameters: &Value) {
         let result = match method {
             "workspace/configuration" => {
@@ -369,7 +409,10 @@ impl Worker {
                 Some(items.iter().map(section).collect())
             }
             "workspace/workspaceFolders" => Some(self.workspace_folders()),
-            "workspace/applyEdit" => Some(json!({"applied": false})),
+            "workspace/applyEdit" => {
+                self.propose_edits(id, parameters["edit"].clone());
+                return;
+            }
             "client/registerCapability"
             | "client/unregisterCapability"
             | "window/showMessageRequest"

@@ -202,19 +202,21 @@ fn describe_line(regex: &Regex, line: usize, text: &str) -> Option<LineMatch> {
     let text = text.trim_end_matches(['\n', '\r']);
     let found = regex.find(text).filter(|found| !found.is_empty())?;
     let start = text[..found.start()].chars().count();
-    let columns = start..start + found.as_str().chars().count();
-    let indentation = text.chars().take_while(|character| character.is_whitespace()).count();
-    // Long lines are cut so the match stays visible.
-    let skipped = indentation.max(start.saturating_sub(40)).min(start);
-    let preview: String = text.chars().skip(skipped).take(MAX_PREVIEW_CHARS).collect();
-    let preview_length = preview.chars().count();
-    Some(LineMatch {
-        line,
-        preview_match: (columns.start - skipped).min(preview_length)
-            ..(columns.end - skipped).min(preview_length),
-        columns,
-        preview,
-    })
+    Some(LineMatch::new(line, start..start + found.as_str().chars().count(), text))
+}
+
+impl LineMatch {
+    /// `text` is the whole line without its line break.
+    pub fn new(line: usize, columns: Range<usize>, text: &str) -> Self {
+        let indentation = text.chars().take_while(|character| character.is_whitespace()).count();
+        // Long lines are cut so the match stays visible.
+        let skipped = indentation.max(columns.start.saturating_sub(40)).min(columns.start);
+        let preview: String = text.chars().skip(skipped).take(MAX_PREVIEW_CHARS).collect();
+        let preview_length = preview.chars().count();
+        let preview_match =
+            (columns.start - skipped).min(preview_length)..(columns.end - skipped).min(preview_length);
+        Self { line, columns, preview, preview_match }
+    }
 }
 
 #[cfg(test)]
