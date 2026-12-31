@@ -20,7 +20,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - Docking: drag tabs between groups or to an edge to split, drag the side bar and the terminal panel by their headers, drag the gaps between editors to resize
 - Syntax colors for many languages, word wrap (`Alt+Z`), minimap, breadcrumbs, indentation guides
 - Explorer that creates, renames and deletes files (into the Recycle Bin) and follows changes on disk
-- Quick open (`Ctrl+P`), command palette (`Ctrl+Shift+P`), symbols (`Ctrl+Shift+O`), search and replace in files
+- Quick open (`Ctrl+P`), command palette (`Ctrl+Shift+P`), symbols (`Ctrl+Shift+O`), search and replace in files, with patterns such as `*.rs, src` for the files to include or exclude
 - Git: changes, staging, commits, branches, pull, push, change markers and side-by-side comparison
 - [Extensions](docs/extensions.md) that connect language servers, used for errors and warnings in the code (`F8`, `Ctrl+Shift+M`), suggestions while typing (`Ctrl+Space`), parameter hints, explanations under the pointer, going to definitions (`F12` or `Ctrl` and a click), colors by meaning and renaming symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore

@@ -8,6 +8,7 @@ mod problems;
 mod recovery;
 mod renaming;
 mod screenshots;
+mod search_filters;
 mod source_control;
 mod tools;
 mod updating;

@@ -350,11 +350,24 @@ impl HermuxApp {
     }
 
     pub(super) fn ask_to_replace_in_files(&mut self) {
-        let results = &self.search.search.results;
+        // The search may have been changed in the frame in which the button was clicked.
+        if !self.search.can_replace() {
+            return;
+        }
+        let files = match self.search.search.results.len() {
+            1 => "1 file".to_owned(),
+            count => format!("{count} files"),
+        };
+        let limit_note = if self.search.search.hit_limit {
+            " The list of results was cut off, so more files can have matches."
+        } else {
+            ""
+        };
         self.dialog = Some(Dialog {
-            title: format!("Replace in {} files?", results.len()),
+            title: format!("Replace in {files}?"),
             detail: format!(
-                "Every match of \"{}\" is replaced with \"{}\". Files that are not open are saved right away.",
+                "Every match of \"{}\" in the listed files is replaced with \"{}\". \
+                 Files that are not open are saved right away.{limit_note}",
                 self.search.query.pattern, self.search.replacement
             ),
             choices: vec![
@@ -366,6 +379,10 @@ impl HermuxApp {
 
     /// Open files are only edited, so that the change can be reviewed and undone there.
     pub(super) fn replace_in_files(&mut self) {
+        if !self.search.can_replace() {
+            self.notifications.info("The search has changed, so nothing was replaced.");
+            return;
+        }
         let paths: Vec<PathBuf> = self
             .search
             .search

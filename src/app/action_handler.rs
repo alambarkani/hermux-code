@@ -71,6 +71,7 @@ impl HermuxApp {
             Action::Git(operation) => self.run_git(operation),
             Action::AskToDiscard(changes) => self.ask_to_discard(changes),
             Action::DiscardChanges(changes) => self.discard_changes(&changes),
+            Action::FindInFolder(folder) => self.find_in_folder(&folder),
             Action::AskToReplaceInFiles => self.ask_to_replace_in_files(),
             Action::ReplaceInFiles => self.replace_in_files(),
             Action::ChangeSettings(settings) => self.change_settings(*settings),

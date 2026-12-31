@@ -11,6 +11,7 @@ use grep_searcher::{BinaryDetection, SearcherBuilder};
 use ignore::WalkState;
 use regex::Regex;
 
+use super::file_filter::{CompiledFileFilter, FileFilter};
 use super::file_index::workspace_walker;
 use super::relative_label;
 use crate::editor::find::SearchQuery;
@@ -52,7 +53,13 @@ pub struct TextSearch {
 }
 
 impl TextSearch {
-    pub fn start(&mut self, root: &Path, query: &SearchQuery, wake: impl Fn() + Send + Sync + 'static) {
+    pub fn start(
+        &mut self,
+        root: &Path,
+        query: &SearchQuery,
+        filter: &FileFilter,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) {
         self.clear();
         if query.is_empty() {
             return;
@@ -64,13 +71,20 @@ impl TextSearch {
                 return;
             }
         };
+        let filter = match filter.compile() {
+            Ok(filter) => filter,
+            Err(error) => {
+                self.error = Some(error);
+                return;
+            }
+        };
         let (sender, receiver) = unbounded();
         self.receiver = Some(receiver);
         self.is_running = true;
         let cancelled = Arc::clone(&self.cancelled);
         let (root, query) = (root.to_path_buf(), query.clone());
         thread::spawn(move || {
-            let hit_limit = search_folder(&root, &query, &regex, &cancelled, &sender, &wake);
+            let hit_limit = search_folder(&root, &query, &regex, &filter, &cancelled, &sender, &wake);
             let _ = sender.send(SearchMessage::Finished { hit_limit });
             wake();
         });
@@ -118,6 +132,7 @@ fn search_folder(
     root: &Path,
     query: &SearchQuery,
     regex: &Regex,
+    filter: &CompiledFileFilter,
     cancelled: &AtomicBool,
     sender: &Sender<SearchMessage>,
     wake: &(dyn Fn() + Sync),
@@ -143,7 +158,14 @@ fn search_folder(
             let Ok(entry) = entry else {
                 return WalkState::Continue;
             };
-            if !entry.file_type().is_some_and(|kind| kind.is_file()) {
+            let Some(kind) = entry.file_type() else {
+                return WalkState::Continue;
+            };
+            let label = relative_label(Some(root), entry.path());
+            if kind.is_dir() && entry.depth() > 0 && filter.excludes_folder(&label) {
+                return WalkState::Skip;
+            }
+            if !kind.is_file() || !filter.allows_file(&label) {
                 return WalkState::Continue;
             }
             let mut lines = Vec::new();
@@ -155,7 +177,7 @@ fn search_folder(
             if !lines.is_empty() {
                 found.fetch_add(lines.len(), Ordering::Relaxed);
                 let _ = sender.send(SearchMessage::File(FileMatches {
-                    label: relative_label(Some(root), entry.path()),
+                    label,
                     path: entry.path().to_path_buf(),
                     lines,
                 }));
@@ -193,16 +215,73 @@ mod tests {
     use std::time::Duration;
 
     fn search(root: &Path, query: &SearchQuery) -> TextSearch {
+        search_filtered(root, query, &FileFilter::default())
+    }
+
+    fn search_filtered(root: &Path, query: &SearchQuery, filter: &FileFilter) -> TextSearch {
         let mut search = TextSearch::default();
+        start_and_finish(&mut search, root, query, filter);
+        search
+    }
+
+    fn start_and_finish(search: &mut TextSearch, root: &Path, query: &SearchQuery, filter: &FileFilter) {
         let (sender, wakes) = unbounded();
-        search.start(root, query, move || {
+        search.start(root, query, filter, move || {
             let _ = sender.send(());
         });
         while search.is_running {
             wakes.recv_timeout(Duration::from_secs(10)).expect("the search finishes");
             search.poll();
         }
-        search
+    }
+
+    fn query(pattern: &str) -> SearchQuery {
+        SearchQuery {
+            pattern: pattern.to_owned(),
+            ..SearchQuery::default()
+        }
+    }
+
+    fn labels(search: &TextSearch) -> Vec<&str> {
+        search.results.iter().map(|file| file.label.as_str()).collect()
+    }
+
+    #[test]
+    fn filters_choose_among_the_files_that_are_not_ignored() {
+        let folder = tempfile::tempdir().unwrap();
+        for name in ["src/a.rs", "src/ignored.rs", "src/a.txt", "vendor/src/b.rs", ".git/c.rs"] {
+            let path = folder.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "needle").unwrap();
+        }
+        fs::write(folder.path().join(".gitignore"), "ignored.rs").unwrap();
+        let filter = |include: &str, exclude: &str| FileFilter {
+            include: include.to_owned(),
+            exclude: exclude.to_owned(),
+        };
+        let found = |filter: &FileFilter| {
+            let search = search_filtered(folder.path(), &query("needle"), filter);
+            labels(&search).join(" ")
+        };
+        assert_eq!(found(&filter("*.rs, ignored.rs", "")), "src/a.rs vendor/src/b.rs");
+        assert_eq!(found(&filter("*.rs", "vendor")), "src/a.rs");
+        assert_eq!(found(&filter("", "*.rs")), "src/a.txt");
+        let invalid = search_filtered(folder.path(), &query("needle"), &filter("{a", ""));
+        assert_eq!(invalid.error.as_deref(), Some("Invalid file pattern: {a"));
+        assert!(invalid.results.is_empty());
+    }
+
+    #[test]
+    fn results_of_an_earlier_search_never_arrive_in_the_next_one() {
+        let folder = tempfile::tempdir().unwrap();
+        for index in 0..200 {
+            fs::write(folder.path().join(format!("old{index}.txt")), "old").unwrap();
+        }
+        fs::write(folder.path().join("new.txt"), "new").unwrap();
+        let mut search = TextSearch::default();
+        search.start(folder.path(), &query("old"), &FileFilter::default(), || {});
+        start_and_finish(&mut search, folder.path(), &query("new"), &FileFilter::default());
+        assert_eq!(labels(&search), ["new.txt"]);
     }
 
     #[test]

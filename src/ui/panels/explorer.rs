@@ -265,6 +265,8 @@ impl ExplorerPanel {
         ui.separator();
         menu_action(ui, "Reveal in File Explorer", Action::RevealInFileManager(folder.to_path_buf()), actions);
         menu_action(ui, "Open in Terminal", Action::OpenTerminalIn(folder.to_path_buf()), actions);
+        ui.separator();
+        menu_action(ui, "Find in Folder…", Action::FindInFolder(folder.to_path_buf()), actions);
     }
 
     fn show_entry_menu(&mut self, ui: &mut Ui, entry: &TreeRow, tree: &mut FileTree, actions: &mut Vec<Action>) {

@@ -1879,6 +1879,7 @@ dependencies = [
  "egui_commonmark",
  "egui_kittest",
  "flate2",
+ "globset",
  "grep-regex",
  "grep-searcher",
  "ignore",

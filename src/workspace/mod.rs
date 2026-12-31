@@ -1,3 +1,4 @@
+pub mod file_filter;
 pub mod file_index;
 pub mod file_operations;
 pub mod file_tree;

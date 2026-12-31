@@ -62,6 +62,7 @@ pub enum Action {
     Git(GitOperation),
     AskToDiscard(Vec<FileChange>),
     DiscardChanges(Vec<FileChange>),
+    FindInFolder(PathBuf),
     AskToReplaceInFiles,
     ReplaceInFiles,
     ChangeSettings(Box<Settings>),

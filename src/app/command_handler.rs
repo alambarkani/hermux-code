@@ -16,6 +16,7 @@ use crate::ui::editor::editor_id;
 use crate::docking::{DockPanel, Edge};
 use crate::ui::panels::terminal::TerminalPanel;
 use crate::ui::quick_input::{Choice, QuickInput};
+use crate::workspace::relative_label;
 
 const ZOOM_STEP: f32 = 1.1;
 
@@ -403,6 +404,11 @@ impl HermuxApp {
             .filter(|text| !text.is_empty() && !text.contains('\n'));
         self.search.open(selected, with_replace);
         self.show_side_view(SideView::Search);
+    }
+
+    pub(super) fn find_in_folder(&mut self, folder: &Path) {
+        self.search.include_only_folder(&relative_label(self.root(), folder));
+        self.show_search(false);
     }
 
     fn toggle_panel(&mut self) {
