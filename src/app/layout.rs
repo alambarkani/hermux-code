@@ -212,6 +212,9 @@ impl HermuxApp {
 
     fn show_group(&mut self, ui: &mut Ui, index: usize) {
         let is_focused = index == self.groups.active_index();
+        let shown_tab = self.groups.iter().nth(index).and_then(|group| group.active_tab());
+        let shown_buffer = shown_tab.and_then(Tab::buffer_id).and_then(|id| self.buffers.get(id));
+        let has_definitions = shown_buffer.is_some_and(|buffer| self.language_server_for(buffer).is_some());
         let root = self.folder.as_ref().map(|folder| folder.root.clone());
         let repository = self.folder.as_ref().map(|folder| &folder.repository);
         let Some(group) = self.groups.iter_mut().nth(index) else {
@@ -251,8 +254,7 @@ impl HermuxApp {
                 if buffer.has_disk_conflict {
                     show_conflict_bar(ui, *buffer_id, &mut self.actions);
                 }
-                let language = buffer.highlighter.syntax_name();
-                tab.view.has_definitions = self.language_servers.for_language(language).is_some();
+                tab.view.has_definitions = has_definitions;
                 let shown = editor::show(ui, id, buffer, &mut tab.view, &self.settings, &self.theme);
                 if shown.has_focus && !is_focused {
                     self.actions.push(Action::FocusGroup(index));

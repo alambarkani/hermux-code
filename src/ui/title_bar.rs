@@ -28,6 +28,7 @@ const MENUS: &[Menu] = &[
             &[Command::OpenSettings, Command::SelectTheme],
             &[Command::OpenExtensionsFolder, Command::ReloadExtensions],
             &[Command::RevertFile, Command::CloseEditor, Command::CloseFolder],
+            &[Command::ManageFolderTrust],
             &[Command::Exit],
         ],
     ),

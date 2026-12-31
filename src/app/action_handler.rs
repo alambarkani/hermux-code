@@ -19,6 +19,7 @@ impl HermuxApp {
             Action::Run(command) => self.run(command),
             Action::OpenFile { path, location, is_preview } => self.open_file(&path, location.as_ref(), is_preview),
             Action::OpenFolder(path) => self.open_folder(&path),
+            Action::SetFolderTrust { path, is_trusted } => self.set_folder_trust(&path, is_trusted),
             Action::OpenDiff(path) => self.open_diff(&path),
             Action::GoTo(location) => self.go_to(&location),
             Action::ActivateTab { group, tab } => self.groups.activate(group, tab),
@@ -134,6 +135,10 @@ impl HermuxApp {
             self.notifications.info("Open a folder to use Git.");
             return;
         };
+        if !folder.is_trusted() {
+            self.manage_folder_trust();
+            return;
+        }
         if matches!(operation, GitOperation::Commit { .. }) {
             self.source_control.message.clear();
         }

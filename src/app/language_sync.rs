@@ -64,6 +64,7 @@ impl HermuxApp {
         let documents: Vec<OpenDocument> = self
             .buffers
             .iter()
+            .filter(|buffer| self.language_server_for(buffer).is_some())
             .filter_map(|buffer| {
                 Some(OpenDocument {
                     path: buffer.document.path()?.to_path_buf(),
@@ -81,7 +82,7 @@ impl HermuxApp {
         self.sync_documents();
         if let Some(buffer) = self.buffers.get(id)
             && let Some(path) = buffer.document.path()
-            && let Some(server) = self.language_servers.for_language(buffer.highlighter.syntax_name())
+            && let Some(server) = self.language_server_for(buffer)
         {
             server.file_saved(path);
         }
@@ -91,7 +92,7 @@ impl HermuxApp {
     fn document_states(&self) -> Vec<DocumentState> {
         self.buffers
             .iter()
-            .filter(|buffer| self.language_servers.for_language(buffer.highlighter.syntax_name()).is_some())
+            .filter(|buffer| self.language_server_for(buffer).is_some())
             .filter_map(|buffer| {
                 Some(DocumentState {
                     id: buffer.id,

@@ -35,6 +35,7 @@ pub enum Action {
         is_preview: bool,
     },
     OpenFolder(PathBuf),
+    SetFolderTrust { path: PathBuf, is_trusted: bool },
     OpenDiff(PathBuf),
     GoTo(Location),
     ActivateTab { group: usize, tab: usize },

@@ -25,6 +25,16 @@ enum Section {
     Changes,
 }
 
+fn wide_button(ui: &mut Ui, theme: &ColorTheme, label: &str, command: Command, actions: &mut Vec<Action>) {
+    ui.horizontal(|ui| {
+        ui.add_space(12.0);
+        let size = vec2(ui.available_width() - 12.0, 28.0);
+        if primary_button(ui, theme, label, size).clicked() {
+            actions.push(Action::Run(command));
+        }
+    });
+}
+
 impl SourceControlPanel {
     pub fn show(&mut self, ui: &mut Ui, theme: &ColorTheme, repository: Option<&GitRepository>, actions: &mut Vec<Action>) {
         header(ui, theme, "Source Control", |ui| {
@@ -55,6 +65,11 @@ impl SourceControlPanel {
             hint(ui, theme, "Open a folder to use source control.");
             return;
         };
+        if repository.is_held_back() {
+            hint(ui, theme, "Git is turned off, because you have not trusted this folder.");
+            wide_button(ui, theme, "Manage Folder Trust", Command::ManageFolderTrust, actions);
+            return;
+        }
         match repository.status() {
             Some(status) => {
                 self.show_commit_box(ui, theme, status, repository.is_busy(), actions);
@@ -62,13 +77,7 @@ impl SourceControlPanel {
             }
             None if repository.has_loaded() => {
                 hint(ui, theme, "This folder is not a Git repository yet.");
-                ui.horizontal(|ui| {
-                    ui.add_space(12.0);
-                    let size = vec2(ui.available_width() - 12.0, 28.0);
-                    if primary_button(ui, theme, "Initialize Repository", size).clicked() {
-                        actions.push(Action::Run(Command::GitInitialize));
-                    }
-                });
+                wide_button(ui, theme, "Initialize Repository", Command::GitInitialize, actions);
             }
             None => hint(ui, theme, "Loading…"),
         }

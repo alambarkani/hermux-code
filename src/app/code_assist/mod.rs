@@ -156,7 +156,7 @@ impl HermuxApp {
 
     fn assisted_place(&self, id: BufferId, offset: usize) -> Option<AssistedPlace> {
         let buffer = self.buffers.get(id)?;
-        let server = self.language_servers.for_language(buffer.highlighter.syntax_name())?;
+        let server = self.language_server_for(buffer)?;
         let path: PathBuf = buffer.document.path()?.to_path_buf();
         let (line, column) = buffer.document.line_and_column(offset);
         Some(AssistedPlace { server, at: CodePosition { path, position: TextPosition { line, column } } })
@@ -176,10 +176,8 @@ impl HermuxApp {
     fn active_assisted_buffer(&mut self) -> Option<BufferId> {
         let id = self.active_buffer_id()?;
         let buffer = self.buffers.get(id)?;
-        let language = buffer.highlighter.syntax_name();
-        if self.language_servers.for_language(language).is_none() {
-            self.notifications
-                .info(format!("This needs a language server for {language}, which no extension provides."));
+        if self.language_server_for(buffer).is_none() {
+            self.notifications.info(self.why_no_language_server(buffer));
             return None;
         }
         if buffer.document.path().is_none() {

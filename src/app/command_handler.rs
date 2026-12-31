@@ -91,6 +91,7 @@ impl HermuxApp {
                 self.search.search.clear();
                 self.groups.close_tabs_without_buffers();
             }
+            Command::ManageFolderTrust => self.manage_folder_trust(),
             Command::Save => {
                 if let Some(id) = self.active_buffer_id() {
                     self.save_buffer(id);
@@ -303,6 +304,10 @@ impl HermuxApp {
             self.notifications.info("Open a folder to use Git.");
             return;
         };
+        if !folder.is_trusted() {
+            self.manage_folder_trust();
+            return;
+        }
         if command == Command::GitRefresh || !folder.repository.has_loaded() {
             folder.repository.refresh();
             return;

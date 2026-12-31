@@ -69,7 +69,7 @@ HermuxCode does not understand code by itself. Extensions connect it to language
 | `initialization_options` | Optional, sent to the server when it starts |
 | `settings` | Optional, for servers that ask for their configuration, grouped by section: `{ "gopls": { "staticcheck": true } }` |
 
-A server starts with the first open file in one of its languages and works on the open folder. If several extensions support a language, the one whose folder comes first in the alphabet is used.
+A server starts with the first open file in one of its languages and works on the open folder, once the user [trusts](../README.md#folder-trust) it. If several extensions support a language, the one whose folder comes first in the alphabet is used.
 
 HermuxCode asks a server for what it announces to support:
 

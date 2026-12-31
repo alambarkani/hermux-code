@@ -47,6 +47,7 @@ commands! {
     OpenFolder: Window, "File: Open Folder…", [after_ctrl_k(ctrl(Key::O))];
     OpenRecent: Window, "File: Open Recent…", [];
     CloseFolder: Window, "File: Close Folder", [];
+    ManageFolderTrust: Window, "File: Manage Folder Trust…", [];
     Save: Window, "File: Save", [ctrl(Key::S)];
     SaveAs: Window, "File: Save As…", [ctrl_shift(Key::S)];
     SaveAll: Window, "File: Save All", [after_ctrl_k(plain(Key::S))];

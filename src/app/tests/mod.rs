@@ -3,6 +3,7 @@ mod driver;
 mod editing;
 mod extensions;
 mod files;
+mod folder_trust;
 mod problems;
 mod recovery;
 mod renaming;

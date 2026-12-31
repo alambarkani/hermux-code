@@ -28,6 +28,7 @@ impl StatusBar<'_> {
         let rect = ui.max_rect().shrink2(vec2(8.0, 0.0));
         let mut left = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::left_to_right(Align::Center)));
         left.spacing_mut().item_spacing.x = 2.0;
+        self.show_missing_trust(&mut left, actions);
         self.show_repository(&mut left, actions);
         self.show_problems(&mut left, actions);
         if let Some(pending) = &self.pending_shortcut {
@@ -39,6 +40,14 @@ impl StatusBar<'_> {
         self.show_update(&mut right, actions);
         if let Some(buffer) = self.buffer {
             self.show_buffer(&mut right, buffer, actions);
+        }
+    }
+
+    fn show_missing_trust(&self, ui: &mut Ui, actions: &mut Vec<Action>) {
+        if self.repository.is_some_and(GitRepository::is_held_back)
+            && item(ui, self.theme, Some(icons::SHIELD), "Folder Not Trusted", "Manage Folder Trust").clicked()
+        {
+            actions.push(Action::Run(Command::ManageFolderTrust));
         }
     }
 

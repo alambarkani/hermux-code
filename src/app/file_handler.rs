@@ -22,7 +22,11 @@ impl HermuxApp {
         }
         self.search.search.clear();
         self.groups.close_tabs_without_buffers();
-        self.folder = Some(OpenFolder::new(path, &self.context));
+        let trust = self.trust_decision(path);
+        self.folder = Some(OpenFolder::new(path, trust == Some(true), &self.context));
+        if trust.is_none() {
+            self.ask_to_trust(path.to_path_buf());
+        }
         self.start_language_servers();
         self.session.remember_folder(path);
         self.is_sidebar_visible = true;

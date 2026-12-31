@@ -60,6 +60,7 @@ pub struct GitRepository {
     running_operations: usize,
     originals: HashMap<String, OriginalText>,
     originals_revision: u64,
+    is_held_back: bool,
 }
 
 impl GitRepository {
@@ -68,7 +69,24 @@ impl GitRepository {
         let (replies, receiver) = unbounded();
         let root = root.to_path_buf();
         thread::spawn(move || serve(&root, &requests, &replies, &wake));
-        let repository = Self {
+        let repository = Self::connected_to(sender, receiver);
+        repository.refresh();
+        repository
+    }
+
+    /// Never runs Git, whose settings in a repository can name programs to run.
+    pub fn held_back() -> Self {
+        let (sender, _) = unbounded();
+        let (_, receiver) = unbounded();
+        Self { is_held_back: true, ..Self::connected_to(sender, receiver) }
+    }
+
+    pub fn is_held_back(&self) -> bool {
+        self.is_held_back
+    }
+
+    fn connected_to(sender: Sender<Request>, receiver: Receiver<Reply>) -> Self {
+        Self {
             sender,
             receiver,
             snapshot: None,
@@ -76,9 +94,8 @@ impl GitRepository {
             running_operations: 0,
             originals: HashMap::new(),
             originals_revision: 0,
-        };
-        repository.refresh();
-        repository
+            is_held_back: false,
+        }
     }
 
     pub fn refresh(&self) {

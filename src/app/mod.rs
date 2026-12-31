@@ -7,6 +7,7 @@ mod command_handler;
 mod editor_groups;
 mod extension_handler;
 mod file_handler;
+mod folder_trust;
 mod action_handler;
 mod activity;
 mod language_reports;
@@ -60,6 +61,7 @@ use crate::ui::panels::terminal::TerminalPanel;
 use crate::ui::quick_input::QuickInput;
 use crate::ui::{fonts, style};
 use crate::updater::Updater;
+use crate::workspace::trust::FolderTrust;
 
 /// The whole application. Panels only record [`Action`]s, which are carried out here
 /// once a frame has been drawn.
@@ -75,6 +77,7 @@ pub struct HermuxApp {
     logo: TextureHandle,
 
     folder: Option<OpenFolder>,
+    folder_trust: FolderTrust,
     buffers: BufferStore,
     extensions: LoadedExtensions,
     extension_settings: ExtensionSettings,
@@ -122,6 +125,7 @@ impl HermuxApp {
         let theme = ColorTheme::load(settings.theme);
         style::apply(context, &theme);
         let session = config.load_session();
+        let (config_trust, trust_error) = config.load_folder_trust();
         let mut app = Self {
             context: context.clone(),
             settings_modified: crate::editor::text_file::modified_time(&config.settings_path()),
@@ -135,6 +139,7 @@ impl HermuxApp {
             theme,
             logo: load_logo(context, icon),
             folder: None,
+            folder_trust: config_trust,
             buffers: BufferStore::default(),
             extensions: LoadedExtensions::default(),
             extension_settings: ExtensionSettings::default(),
@@ -173,7 +178,7 @@ impl HermuxApp {
             saved_session: session.clone(),
             session,
         };
-        if let Some(error) = settings_error {
+        for error in [settings_error, trust_error].into_iter().flatten() {
             app.notifications.error(error);
         }
         app.load_extensions();

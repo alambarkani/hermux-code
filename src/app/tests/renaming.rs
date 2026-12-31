@@ -12,7 +12,7 @@ use crate::language::text::{TextEdit, TextPosition};
 /// Stands in for the language server of an extension. The tests decide what it answers.
 #[derive(Default)]
 pub struct FakeServer {
-    documents: Mutex<Vec<OpenDocument>>,
+    pub documents: Mutex<Vec<OpenDocument>>,
     changed_files: Mutex<Vec<PathBuf>>,
     requests: Mutex<Vec<(RenameRequest, RenameReply)>>,
 }

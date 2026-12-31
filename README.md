@@ -25,14 +25,22 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - [Extensions](docs/extensions.md) that connect language servers, used for errors and warnings in the code (`F8`, `Ctrl+Shift+M`), suggestions while typing (`Ctrl+Space`), parameter hints, explanations under the pointer, going to definitions (`F12` or `Ctrl` and a click), colors by meaning and renaming symbols (`F2`), or run in the background, with pages for their readme, changelog and settings, installed from a [marketplace](https://github.com/alambarkani/hermux-marketplace) in the side bar (`Ctrl+Shift+X`)
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
 - Unsaved edits, also in files without a name, come back after a crash
+- Asks before language servers and Git may run programs of a [folder you have not trusted](#folder-trust)
 
 It has no debugger or notebooks, and comes without any language servers.
 
 Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_CONFIG_DIR` to use another folder. It also has:
 
 - `backups`: copies of unsaved edits, written every two seconds and deleted once they are saved or discarded. If restored edits ever keep the editor from starting, move this folder away.
+- `folder-trust.json`: which folders you trust, and which not.
 - `crash.log`: why the editor crashed, also under **Help: Open Crash Log**. Error messages can contain parts of your text. The file stays on your computer.
 - `settings.broken.json`: your settings file, if it could not be read when a setting was changed.
+
+## Folder trust
+
+Opening a project can run code from it: language servers run build scripts, and the settings of a Git repository can name programs. So HermuxCode asks once for every folder. The answer also counts for the folders inside of it, and **File: Manage Folder Trust…** changes it.
+
+Without trust, no file of the folder reaches a language server, and Git is turned off. Without an open folder, language servers only get files from folders that you trust. Terminals always work and run what you type, but your shell may itself call Git to show the branch.
 
 ## Code
 

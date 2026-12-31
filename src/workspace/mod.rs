@@ -2,6 +2,7 @@ pub mod file_index;
 pub mod file_operations;
 pub mod file_tree;
 pub mod text_search;
+pub mod trust;
 pub mod watcher;
 
 use std::path::Path;

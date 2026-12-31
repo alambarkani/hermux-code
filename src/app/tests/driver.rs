@@ -13,6 +13,7 @@ use crate::app::command::Command;
 use crate::extensions::marketplace::tests::{marketplace_for, published};
 use crate::recovery::UnsavedWork;
 use crate::settings::ConfigStore;
+use crate::workspace::trust::FolderTrust;
 
 const TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -24,7 +25,16 @@ pub struct Driver {
 }
 
 impl Driver {
+    /// Opens a folder with these files, which the user has trusted before.
     pub fn new(files: &[(&str, &str)]) -> Self {
+        Self::with_trust(files, |trust, workspace| trust.decide(workspace, true))
+    }
+
+    pub fn with_unknown_folder(files: &[(&str, &str)]) -> Self {
+        Self::with_trust(files, |_, _| {})
+    }
+
+    fn with_trust(files: &[(&str, &str)], decide: impl Fn(&mut FolderTrust, &Path)) -> Self {
         let workspace = tempfile::tempdir().unwrap();
         for (name, text) in files {
             let path = workspace.path().join(name);
@@ -32,6 +42,9 @@ impl Driver {
             fs::write(path, text).unwrap();
         }
         let config = tempfile::tempdir().unwrap();
+        let mut trust = FolderTrust::default();
+        decide(&mut trust, workspace.path());
+        ConfigStore::in_folder(config.path().to_path_buf()).save_folder_trust(&trust).unwrap();
         let paths = vec![workspace.path().to_path_buf()];
         let mut driver = Self {
             harness: start(config.path(), paths),

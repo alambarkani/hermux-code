@@ -38,10 +38,8 @@ impl HermuxApp {
         let Some(buffer) = self.active_buffer_id().and_then(|id| self.buffers.get(id)) else {
             return;
         };
-        let language = buffer.highlighter.syntax_name();
-        let Some(server) = self.language_servers.for_language(language) else {
-            self.notifications
-                .info(format!("Renaming needs a language server for {language}, which no extension provides."));
+        let Some(server) = self.language_server_for(buffer) else {
+            self.notifications.info(self.why_no_language_server(buffer));
             return;
         };
         let Some(path) = buffer.document.path() else {

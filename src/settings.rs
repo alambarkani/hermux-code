@@ -10,6 +10,7 @@ use crate::docking::PanelPlacement;
 use crate::editor::editing::Indentation;
 use crate::extensions::settings::ExtensionSettings;
 use crate::theme::ThemeKind;
+use crate::workspace::trust::FolderTrust;
 
 const CONFIG_FOLDER_VARIABLE: &str = "HERMUX_CONFIG_DIR";
 const CONFIG_FOLDER_NAME: &str = "HermuxCode-egui";
@@ -132,6 +133,10 @@ impl ConfigStore {
         self.folder.join("extension-settings.json")
     }
 
+    fn folder_trust_path(&self) -> PathBuf {
+        self.folder.join("folder-trust.json")
+    }
+
     pub fn backups_folder(&self) -> PathBuf {
         self.folder.join("backups")
     }
@@ -169,6 +174,21 @@ impl ConfigStore {
 
     pub fn save_extension_settings(&self, settings: &ExtensionSettings) -> Result<()> {
         self.write_json(&self.extension_settings_path(), settings)
+    }
+
+    /// Trusts nothing when the file is missing, and returns an error message when it is broken.
+    pub fn load_folder_trust(&self) -> (FolderTrust, Option<String>) {
+        match read_json(&self.folder_trust_path()) {
+            Ok(trust) => (trust.unwrap_or_default(), None),
+            Err(error) => (
+                FolderTrust::default(),
+                Some(format!("The list of trusted folders could not be read, so you are asked again: {error}")),
+            ),
+        }
+    }
+
+    pub fn save_folder_trust(&self, trust: &FolderTrust) -> Result<()> {
+        self.write_json(&self.folder_trust_path(), trust)
     }
 
     pub fn load_session(&self) -> Session {
