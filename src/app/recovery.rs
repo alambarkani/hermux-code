@@ -50,6 +50,7 @@ impl HermuxApp {
         } else {
             // The window is already gone, so there is nowhere to report a failure.
             let _ = self.unsaved_work.write_changes(documents(self.buffers.iter()));
+            self.unsaved_work.wait_until_written();
         }
     }
 

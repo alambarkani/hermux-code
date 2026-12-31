@@ -124,6 +124,13 @@ impl UnsavedWork {
         Ok(())
     }
 
+    /// For when the program ends but unsaved work has to stay.
+    pub fn wait_until_written(&self) {
+        if let Some(writer) = &self.writer {
+            writer.wait_until_done();
+        }
+    }
+
     /// An error of the writing thread, only once because it would come back with every edit.
     pub fn take_error(&mut self) -> Option<String> {
         let error = self.writer.as_ref()?.take_error()?;

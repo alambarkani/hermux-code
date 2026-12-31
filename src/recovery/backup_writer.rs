@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
-use crossbeam_channel::{Receiver, Sender, unbounded};
+use crossbeam_channel::{Receiver, Sender, bounded, unbounded};
 
 use super::backup::Backup;
 use super::backup_folder::BackupFolder;
@@ -14,6 +14,8 @@ enum Task {
     Remove(BufferId),
     /// Deletes folders whose content was written again, unless anything of it could not be.
     DeleteReplaced(Vec<BackupFolder>),
+    /// Reports that all earlier tasks are done.
+    Report(Sender<()>),
 }
 
 /// Writes backups on a thread of its own, so that large files never slow down typing.
@@ -47,6 +49,13 @@ impl BackupWriter {
 
     pub fn delete_replaced(&self, folders: Vec<BackupFolder>) {
         self.send(Task::DeleteReplaced(folders));
+    }
+
+    pub fn wait_until_done(&self) {
+        let (done, is_done) = bounded(1);
+        self.send(Task::Report(done));
+        // Also returns if the thread has ended.
+        let _ = is_done.recv();
     }
 
     pub fn take_error(&self) -> Option<io::Error> {
@@ -92,6 +101,10 @@ fn carry_out(folder: &BackupFolder, waiting: &Receiver<Task>, failed: &Sender<io
                 if !has_failed {
                     folders.into_iter().for_each(BackupFolder::delete);
                 }
+                Ok(())
+            }
+            Task::Report(done) => {
+                let _ = done.send(());
                 Ok(())
             }
         };
