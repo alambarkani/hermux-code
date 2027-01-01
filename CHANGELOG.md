@@ -1,5 +1,13 @@
 # What's new in HermuxCode
 
+## 1.3.0
+
+- Unity projects no longer need a package. Choose `hermux-code.exe` in Unity under **Edit > Preferences > External Tools**, where it appears as Visual Studio Code. With the C# extension 0.2.0, the project files that Unity writes then load quickly.
+- Extensions can set environment variables for their language servers.
+- Language servers that are busy no longer keep running after HermuxCode was closed.
+- Going to a definition tells when it waits for a language server that is still loading the project.
+- The status bar no longer stays at 100% while a language server finishes loading.
+
 ## 1.2.0
 
 - Extensions can hide files that only tools need. The Unity extension 0.2.0 hides `.meta` files and generated project files. **Show Hidden Files** in the settings lists them again.
