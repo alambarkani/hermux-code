@@ -13,7 +13,7 @@ const MANIFEST: &[&str] = &[
     "settings",
 ];
 const LANGUAGE_SERVER: &[&str] =
-    &["command", "arguments", "languages", "token_kinds", "initialization_options", "settings"];
+    &["command", "arguments", "languages", "token_kinds", "initialization_options", "settings", "is_supplement"];
 const BACKGROUND_PROGRAM: &[&str] = &["command", "arguments", "settings"];
 const SETTING: &[&str] = &["key", "title", "description", "default", "choices"];
 const CHOICE: &[&str] = &["value", "label"];
@@ -57,6 +57,7 @@ mod tests {
             language_servers: [(
                 command: "", comand: "", arguments: [], languages: {"Rust": "rust"}, token_kinds: {"a": "type"},
                 initialization_options: {"free": 1}, settings: {"free": {"x": 1}},
+                is_supplement: true,
             )],
             background_programs: [(command: "", arguments: [], settings: {"free": 1}, langauges: [])],
             settings: [(key: "", title: "", description: "", default: 1, choices: [(value: "", label: "", icon: "")])],

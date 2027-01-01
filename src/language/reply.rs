@@ -1,4 +1,8 @@
-use crossbeam_channel::{Receiver, Sender, TryRecvError, bounded};
+use std::time::Instant;
+
+use crossbeam_channel::{Receiver, RecvTimeoutError, Sender, TryRecvError, bounded};
+
+const NO_ANSWER: &str = "The language server did not answer.";
 
 /// Where a language server sends its answer, or a message that explains why there is none.
 pub struct Reply<T> {
@@ -26,12 +30,25 @@ impl<T> Pending<T> {
         (reply, Self { receiver })
     }
 
+    pub fn wait(&self) -> Result<T, String> {
+        self.receiver.recv().unwrap_or_else(|_| Err(NO_ANSWER.to_owned()))
+    }
+
+    /// `None` if the language server is still busy by then.
+    pub fn wait_until(&self, deadline: Instant) -> Option<Result<T, String>> {
+        match self.receiver.recv_deadline(deadline) {
+            Ok(answer) => Some(answer),
+            Err(RecvTimeoutError::Timeout) => None,
+            Err(RecvTimeoutError::Disconnected) => Some(Err(NO_ANSWER.to_owned())),
+        }
+    }
+
     /// `None` as long as the language server is busy.
     pub fn poll(&self) -> Option<Result<T, String>> {
         match self.receiver.try_recv() {
             Ok(answer) => Some(answer),
             Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => Some(Err("The language server did not answer.".to_owned())),
+            Err(TryRecvError::Disconnected) => Some(Err(NO_ANSWER.to_owned())),
         }
     }
 }

@@ -209,7 +209,13 @@ impl HermuxApp {
         };
         let mut servers = LanguageServers::default();
         for config in self.extensions.extensions.iter().flat_map(|extension| extension.configured_servers(&self.extension_settings)) {
-            servers.register(Arc::new(LspServer::new(config, workspace())));
+            let is_supplement = config.is_supplement;
+            let server = Arc::new(LspServer::new(config, workspace()));
+            if is_supplement {
+                servers.register_supplement(server);
+            } else {
+                servers.register(server);
+            }
         }
         let (receivers, reports) = LanguageReports::new(&self.context);
         servers.send_tokens_to(&receivers.tokens);
