@@ -61,6 +61,10 @@ impl TokenKind {
         Self::NAMES.into_iter().map(|(_, kind)| kind)
     }
 
+    pub fn names() -> impl Iterator<Item = &'static str> {
+        Self::NAMES.into_iter().map(|(name, _)| name)
+    }
+
     /// Takes the name used in themes and extensions.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::NAMES.iter().find(|(known, _)| *known == name).map(|(_, kind)| *kind)
@@ -72,7 +76,7 @@ impl TryFrom<String> for TokenKind {
 
     fn try_from(name: String) -> Result<Self, String> {
         Self::from_name(&name).ok_or_else(|| {
-            let names: Vec<&str> = Self::NAMES.iter().map(|(name, _)| *name).collect();
+            let names: Vec<&str> = Self::names().collect();
             format!("unknown token kind \"{name}\". Use one of: {}.", names.join(", "))
         })
     }

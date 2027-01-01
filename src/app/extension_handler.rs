@@ -44,6 +44,12 @@ impl HermuxApp {
     pub(super) fn reload_extensions(&mut self) {
         self.marketplace.reload();
         self.load_extensions();
+        for extension in &self.extensions.extensions {
+            if !extension.notes.is_empty() {
+                let notes = extension.notes.join(" ");
+                self.notifications.info(format!("Parts of the extension {} were ignored. {notes}", extension.name));
+            }
+        }
         let names: Vec<&str> = self.extensions.extensions.iter().map(|extension| extension.name.as_str()).collect();
         let message = if self.extensions.is_empty() {
             format!("There are no extensions in {}.", self.config.extensions_folder().display())

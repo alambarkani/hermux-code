@@ -1,0 +1,200 @@
+ActionScript
+ACUCOBOL
+Ada
+Apache Conf
+AppleScript
+ARM Assembly
+AsciiDoc (Asciidoctor)
+ASP
+Authorized Keys
+AWK
+Batch File
+BibTeX
+Bourne Again Shell (bash)
+C
+C#
+C++
+Cabal
+Caddyfile
+camlp4
+CFML
+Clojure
+CMake
+CMake C Header
+CMake C++ Header
+CMakeCache
+COBOL
+CoffeeScript
+Comma Separated Values
+Command Help
+CpuInfo
+Crontab
+Crystal
+CSS
+CUE
+D
+Dart
+debsources
+Diff
+dir
+Dockerfile
+Dockerfile (with bash)
+DotENV
+Elixir
+Elm
+Email
+Erlang
+F#
+Fish
+Fortran (Fixed Form)
+Fortran (Modern)
+Fortran Namelist
+fstab
+GDScript (Godot Engine)
+Git Attributes
+Git Commit
+Git Config
+Git Ignore
+Git Link
+Git Log
+Git Mailmap
+Git Rebase Todo
+GLSL
+gnuplot
+Go
+Gomod
+Gosum
+GraphQL
+Graphviz (DOT)
+Groff/troff
+Groovy
+group
+Haskell
+Highlight non-printables
+Hosts File
+HTML
+HTML (ASP)
+HTML (EEx)
+HTML (Erlang)
+HTML (Jinja2)
+HTML (Rails)
+HTML (Tcl)
+HTML (Twig)
+HTTP Request and Response
+Idris
+INI
+Java
+Java Properties
+Java Server Page (JSP)
+JavaScript
+JavaScript (Babel)
+JavaScript (Rails)
+jcl
+Jinja2
+JQ
+JSON
+jsonnet
+Julia
+Known Hosts
+Kotlin
+LaTeX
+LaTeX Log
+Lean 4
+Less
+Lisp
+Literate Haskell
+LiveScript
+LLVM
+log
+Lua
+Makefile
+Manpage
+Markdown
+MATLAB
+MediaWiki
+MemInfo
+MultiMarkdown
+NAnt Build File
+nginx
+Nim
+Ninja
+Nix
+NSIS
+Objective-C
+Objective-C++
+OCaml
+OCamllex
+OCamlyacc
+Odin
+OpenCOBOL
+orgmode
+Pascal
+passwd
+Perl
+PHP
+Pipe Separated Values
+Plain Text
+PowerShell
+Private Key
+Protocol Buffer
+Protocol Buffer (TEXT)
+Puppet
+PureScript
+Python
+QML
+R
+R Console
+Racket
+Rd (R Documentation)
+Rego
+Regular Expression
+Requirements.txt
+resolv
+reStructuredText
+Robot Framework
+Ruby
+Ruby Haml
+Ruby on Rails
+Ruby Slim
+Rust
+Salt State (SLS)
+Sass
+Scala
+SCSS
+Semi-Colon Separated Values
+Separated Values
+SML
+Solidity
+SQL
+SQL (Rails)
+SSH Config
+SSHD Config
+Strace
+Stylus
+Svelte
+Swift
+syslog
+SystemVerilog
+Tab Separated Values
+Tcl
+Terraform
+TeX
+Textile
+Todo.txt
+TOML
+TypeScript
+TypeScriptReact
+Typst
+Unit Test Report
+varlink
+Verilog
+VHDL
+VimHelp
+VimL
+Vue Component
+Vyper
+WGSL
+x86_64 Assembly
+XML
+YAML
+Zig

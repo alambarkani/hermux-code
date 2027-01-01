@@ -36,7 +36,7 @@ pub fn published(id: &str, version: &str, files: &[(&str, &str)]) -> PublishedFi
     let files = files
         .iter()
         .map(|(path, content)| (format!("extensions/{id}/{path}"), content.as_bytes().to_vec()));
-    files.chain([("marketplace.ron".to_owned(), listing.into_bytes())]).collect()
+    files.chain([("v1/marketplace.ron".to_owned(), listing.into_bytes())]).collect()
 }
 
 pub fn marketplace_for(folder: &Path, files: PublishedFiles, wake: impl Fn() + Send + Sync + 'static) -> Marketplace {

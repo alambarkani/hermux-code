@@ -3,6 +3,7 @@
 pub mod background_program;
 pub mod documents;
 mod editor_requirement;
+mod known_fields;
 mod manifest;
 pub mod marketplace;
 pub mod settings;
@@ -31,6 +32,8 @@ pub struct Extension {
     pub language_servers: Vec<ServerConfig>,
     pub background_programs: Vec<ProgramConfig>,
     pub settings: Vec<SettingDefinition>,
+    /// What was ignored in the manifest, for whoever develops the extension.
+    pub notes: Vec<String>,
 }
 
 impl Extension {
@@ -133,6 +136,8 @@ pub fn load_extensions(folder: &Path) -> LoadedExtensions {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use crate::language::tokens::TokenKind;
     use serde_json::json;
 
@@ -157,7 +162,7 @@ mod tests {
         write_extension(
             folder.path(),
             "typo",
-            r#"(name: "Typo", language_servers: [(command: "x", languages: {"rust": "rust"})])"#,
+            r#"(version: "1.0.0")"#,
         );
         fs::create_dir(folder.path().join("no-manifest")).unwrap();
         let loaded = load_extensions(folder.path());
@@ -172,7 +177,7 @@ mod tests {
         assert_eq!(server.extension_folder, folder.path().join("rust"));
         let broken: Vec<_> = loaded.broken.iter().map(BrokenExtension::folder_name).collect();
         assert_eq!(broken, ["broken", "typo"]);
-        assert!(loaded.broken[1].error.contains("unknown language \"rust\""), "{:?}", loaded.broken);
+        assert!(loaded.broken[1].error.contains("name"), "{:?}", loaded.broken);
     }
 
     #[test]
@@ -188,15 +193,62 @@ mod tests {
     }
 
     #[test]
-    fn token_kinds_have_to_be_known() {
+    fn what_the_editor_does_not_know_is_noted_and_ignored() {
         let folder = tempfile::tempdir().unwrap();
-        for (name, kind) in [("good", "typeParameter"), ("typo", "typeparameter")] {
-            let server = format!(r#"(command: "x", languages: {{}}, token_kinds: {{"generic": "{kind}"}})"#);
-            write_extension(folder.path(), name, &format!(r#"(name: "{name}", language_servers: [{server}])"#));
+        let manifest = r#"(
+            name: "Future",
+            themes: ["a"],
+            language_servers: [(
+                command: "x",
+                languages: {"Rust": "rust", "Future Language": "future"},
+                token_kinds: {"generic": "typeParameter", "other": "futureKind"},
+            )],
+        )"#;
+        write_extension(folder.path(), "future", manifest);
+        let extension = &load_extensions(folder.path()).extensions[0];
+        let server = &extension.language_servers[0];
+        assert_eq!(server.languages.keys().collect::<Vec<_>>(), ["Rust"]);
+        assert_eq!(server.token_kinds, HashMap::from([("generic".to_owned(), TokenKind::TypeParameter)]));
+        let notes = extension.notes.join("\n");
+        assert_eq!(extension.notes.len(), 3, "{notes}");
+        for name in ["themes", "Future Language", "futureKind"] {
+            assert!(notes.contains(&format!("\"{name}\"")), "{notes}");
         }
+    }
+
+    /// Extensions name these languages and token kinds. They have to stay throughout 1.x.
+    #[test]
+    fn promised_names_are_still_known() {
+        let languages = crate::editor::highlighter::syntax_names();
+        for name in include_str!("promised_languages.txt").lines() {
+            assert!(languages.contains(&name), "{name} is missing");
+        }
+        for name in include_str!("promised_token_kinds.txt").lines() {
+            assert!(TokenKind::from_name(name).is_some(), "{name} is missing");
+        }
+    }
+
+    #[test]
+    fn a_manifest_with_every_promised_field_is_read() {
+        let folder = tempfile::tempdir().unwrap();
+        write_extension(folder.path(), "full", include_str!("promised_manifest.ron"));
         let loaded = load_extensions(folder.path());
-        assert_eq!(loaded.extensions[0].language_servers[0].token_kinds["generic"], TokenKind::TypeParameter);
-        assert!(loaded.broken[0].error.contains("unknown token kind \"typeparameter\""), "{:?}", loaded.broken);
+        assert!(loaded.broken.is_empty(), "{:?}", loaded.broken);
+        let extension = &loaded.extensions[0];
+        assert!(extension.notes.is_empty(), "{:?}", extension.notes);
+        assert_eq!((extension.name.as_str(), extension.description.as_str()), ("Full", "Uses every field"));
+        assert_eq!(extension.version, Some(Version::new(1, 2, 3)));
+        let server = &extension.language_servers[0];
+        assert_eq!((server.command.as_str(), &server.arguments[..]), ("bin/server", &["--stdio".to_owned()][..]));
+        assert_eq!((server.languages["Go"].as_str(), server.token_kinds["own"]), ("go", TokenKind::Keyword));
+        assert_eq!((&server.initialization_options, &server.settings), (&json!({"a": 1}), &json!({"b": 2})));
+        let program = &extension.background_programs[0];
+        assert_eq!((program.command.as_str(), &program.arguments[..]), ("bin/program", &["--quiet".to_owned()][..]));
+        assert_eq!(program.settings, json!({"c": 3}));
+        let setting = &extension.settings[0];
+        assert_eq!((setting.key.as_str(), setting.title.as_str()), ("size", "Size"));
+        assert_eq!((setting.description.as_str(), &setting.default), ("How large", &json!("small")));
+        assert_eq!((setting.choices[1].value.as_str(), setting.choices[1].label.as_str()), ("large", "Large"));
     }
 
     #[test]

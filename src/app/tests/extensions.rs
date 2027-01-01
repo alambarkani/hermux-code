@@ -32,6 +32,15 @@ fn installed_extensions_survive_a_restart_and_broken_ones_are_reported() {
 }
 
 #[test]
+fn reloading_tells_what_was_ignored_in_a_manifest() {
+    let mut driver = Driver::new(&[]);
+    driver.install_extension("test", r#"(name: "Rusty", colour: "red")"#);
+    let texts = driver.app().notifications.texts().join("\n");
+    assert!(texts.contains("Parts of the extension Rusty were ignored. It has an unknown field \"colour\"."), "{texts}");
+    assert!(texts.contains("Loaded extensions: Rusty."));
+}
+
+#[test]
 fn the_side_bar_lists_extensions_and_opens_their_pages() {
     let mut driver = Driver::new(&[("a.rs", "fn a() {}\n")]);
     driver.press(Modifiers::CTRL | Modifiers::SHIFT, Key::X);

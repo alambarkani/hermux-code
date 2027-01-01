@@ -13,7 +13,9 @@ const OFFICIAL_MARKETPLACE_URL: &str = "https://raw.githubusercontent.com/alamba
 #[cfg(test)]
 const OFFICIAL_MARKETPLACE_URL: &str = "http://127.0.0.1:1";
 
-const LISTING_NAME: &str = "marketplace.ron";
+/// The folder stands for the format of the list. A format that this editor cannot read gets another
+/// one, so that older editors keep a list that they understand.
+const LISTING_PATH: &str = "v1/marketplace.ron";
 const MAX_LISTING_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -33,7 +35,7 @@ impl MarketplaceSource {
     }
 
     pub fn load_listing(&self) -> Result<Vec<ListedExtension>, String> {
-        let content = self.download(LISTING_NAME, MAX_LISTING_BYTES)?;
+        let content = self.download(LISTING_PATH, MAX_LISTING_BYTES)?;
         listing::parse(&String::from_utf8_lossy(&content))
     }
 

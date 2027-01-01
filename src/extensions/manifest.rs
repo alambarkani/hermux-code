@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::background_program::ProgramConfig;
 use super::editor_requirement::{self, plain_version};
+use super::known_fields::unknown_fields;
 use super::settings::SettingDefinition;
 use super::{Extension, is_link};
 use crate::editor::highlighter::syntax_names;
@@ -46,7 +47,7 @@ struct ServerManifest {
     languages: HashMap<String, String>,
     /// From the names that the server has for its token types to those of the editor.
     #[serde(default)]
-    token_kinds: HashMap<String, TokenKind>,
+    token_kinds: HashMap<String, String>,
     #[serde(default)]
     initialization_options: Value,
     #[serde(default)]
@@ -69,13 +70,8 @@ pub fn load(path: &Path) -> Result<Extension> {
         bail!(obstacle);
     }
     let manifest: Manifest = ron::from_str(&text)?;
-    let known_languages = syntax_names();
-    let used_languages = manifest.language_servers.iter().flat_map(|server| server.languages.keys());
-    for language in used_languages {
-        if !known_languages.contains(&language.as_str()) {
-            bail!("unknown language \"{language}\". Use the names shown by \"Change Language Mode\".");
-        }
-    }
+    let unknown = unknown_fields(&ron::from_str(&text)?);
+    let mut notes: Vec<String> = unknown.iter().map(|field| format!("It has an unknown field \"{field}\".")).collect();
     for setting in &manifest.settings {
         setting.check().map_err(Error::msg)?;
     }
@@ -86,8 +82,8 @@ pub fn load(path: &Path) -> Result<Extension> {
         .map(|server| ServerConfig {
             command: server.command,
             arguments: server.arguments,
-            languages: server.languages,
-            token_kinds: server.token_kinds,
+            languages: known_languages(server.languages, &mut notes),
+            token_kinds: known_token_kinds(server.token_kinds, &mut notes),
             initialization_options: server.initialization_options,
             settings: server.settings,
             extension_folder: folder.to_path_buf(),
@@ -112,5 +108,37 @@ pub fn load(path: &Path) -> Result<Extension> {
         language_servers,
         background_programs,
         settings: manifest.settings,
+        notes,
     })
+}
+
+/// Newer versions of the editor can know more languages, and the rest of the extension still works.
+fn known_languages(mut languages: HashMap<String, String>, notes: &mut Vec<String>) -> HashMap<String, String> {
+    let known = syntax_names();
+    languages.retain(|language, _| {
+        let is_known = known.contains(&language.as_str());
+        if !is_known {
+            notes.push(format!(
+                "It has an unknown language \"{language}\". Use the names shown by \"Change Language Mode\"."
+            ));
+        }
+        is_known
+    });
+    languages
+}
+
+fn known_token_kinds(names: HashMap<String, String>, notes: &mut Vec<String>) -> HashMap<String, TokenKind> {
+    let mut kinds = HashMap::new();
+    for (token_type, name) in names {
+        match TokenKind::from_name(&name) {
+            Some(kind) => {
+                kinds.insert(token_type, kind);
+            }
+            None => notes.push(format!(
+                "It has an unknown token kind \"{name}\". Use one of: {}.",
+                TokenKind::names().collect::<Vec<_>>().join(", ")
+            )),
+        }
+    }
+    kinds
 }

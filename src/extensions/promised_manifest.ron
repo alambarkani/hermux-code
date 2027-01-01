@@ -1,0 +1,28 @@
+(
+    name: "Full",
+    version: "1.2.3",
+    minimum_editor_version: "0.11.0",
+    description: "Uses every field",
+    language_servers: [
+        (
+            command: "bin/server",
+            arguments: ["--stdio"],
+            languages: { "Go": "go" },
+            token_kinds: { "own": "keyword" },
+            initialization_options: { "a": 1 },
+            settings: { "b": 2 },
+        ),
+    ],
+    background_programs: [
+        (command: "bin/program", arguments: ["--quiet"], settings: { "c": 3 }),
+    ],
+    settings: [
+        (
+            key: "size",
+            title: "Size",
+            description: "How large",
+            default: "small",
+            choices: [(value: "small", label: "Small"), (value: "large", label: "Large")],
+        ),
+    ],
+)

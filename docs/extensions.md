@@ -18,6 +18,8 @@ The manifest needs a `name` and can have a `description` and a `version` such as
 
 If the extension needs something that older versions of the editor do not have, say so with `minimum_editor_version: "0.11.0"`. Older editors then neither load nor install it, and tell why. HermuxCode 0.10 and earlier ignore this field.
 
+Languages, token kinds and fields that the editor does not know are ignored. **Extensions: Reload Extensions** names them, so look at its messages after changing a manifest.
+
 The page of the extension shows a `README.md` and a `CHANGELOG.md` next to the manifest, up to 512 KB each. Pictures are not loaded, and only links to web pages open. If there is an update, the page shows the documents of the new version.
 
 ## Settings
@@ -145,9 +147,25 @@ A program starts with the editor and receives one line of JSON for each event on
 
 The input ends when the editor closes, or when the extension is changed or uninstalled. The program then has two seconds to end. If it ends earlier, the editor shows the last lines of its standard error. Its standard output is ignored.
 
+## What stays the same
+
+Extensions for version 1.0 work in all later versions 1.x. These do not change or disappear:
+
+- All fields that this page describes, and what they mean
+- The names of languages, which [this list](../src/extensions/promised_languages.txt) contains, and the kinds of [colors](#colors-of-code)
+- The events of background programs with their fields, and how programs are started and ended
+
+New fields, languages, kinds and events can be added. If an extension cannot do without one of them, it needs a `minimum_editor_version`. What should disappear some day first gets a replacement and a note here, and stays until 2.0.
+
+Not part of this promise are the features that a language server can use, which only grow, the source code of the editor, and the files in its configuration folder.
+
 ## The marketplace
 
-The editor downloads `marketplace.ron` from the `main` branch of the marketplace's repository once the Extensions view is shown, and again after an hour or with **Extensions: Reload Extensions**. It contains the version of every extension and the checksums of its files, which are compared before anything is installed. Unlike updates of the editor, the list is not signed: whoever can push to that repository decides what it offers.
+The editor downloads `v1/marketplace.ron` from the `main` branch of the marketplace's repository once the Extensions view is shown, and again after an hour or with **Extensions: Reload Extensions**. It contains the version of every extension and the checksums of its files, which are compared before anything is installed. Entries that the editor does not understand are left out.
+
+`v1` is the format of the list. New fields can be added to it. If older editors could not read the list any more, it would get a new folder, and the old list would stay. HermuxCode 0.11 and earlier read the same list without a folder.
+
+Unlike updates of the editor, the list is not signed: whoever can push to that repository decides what it offers.
 
 To try another marketplace, serve a copy of the repository and name its address while compiling:
 
