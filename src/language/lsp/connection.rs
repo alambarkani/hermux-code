@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use super::abilities::Abilities;
 use super::documents::SyncedDocuments;
 use super::messages::write_message;
+use super::progress::Progress;
 use super::questions::{AskedQuestion, Question};
 use crate::editor::text_encoding::TextEncoding;
 use crate::language::reply::Pending;
@@ -27,6 +28,7 @@ pub struct Connection {
     pub abilities: Abilities,
     /// Some servers tell when they are still loading a project and can only guess.
     pub is_loading_project: bool,
+    pub progress: Progress,
     pub documents: SyncedDocuments,
     /// Requests of the server whose edits wait for a decision.
     pub proposed_edits: Vec<(Value, Pending<()>)>,
@@ -53,6 +55,7 @@ impl Connection {
             is_ready: false,
             abilities: Abilities::default(),
             is_loading_project: false,
+            progress: Progress::default(),
             documents: SyncedDocuments::new(fallback_encoding),
             proposed_edits: Vec::new(),
         }
@@ -93,6 +96,14 @@ impl Connection {
         let method = question.method();
         let asked = question.into_asked(&self.documents, attempts);
         self.request(method, parameters, PendingAnswer::Question(asked));
+    }
+
+    /// What the server does at the moment apart from answering.
+    pub fn activity(&self) -> Option<String> {
+        if !self.is_ready {
+            return Some("Starting…".to_owned());
+        }
+        self.progress.description().or_else(|| self.is_loading_project.then(|| "Loading Project…".to_owned()))
     }
 
     pub fn request_tokens(&mut self) {

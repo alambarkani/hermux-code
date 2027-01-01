@@ -18,6 +18,7 @@ use super::messages::read_message;
 use super::problems::read_problems;
 use super::questions::Question;
 use crate::language::OpenDocument;
+use crate::language::activity::{Activity, ActivityReceiver};
 use crate::language::code_actions::{EditProposal, EditProposalReceiver};
 use crate::language::problems::{FileProblems, ProblemReceiver};
 use crate::language::reply::Pending;
@@ -40,6 +41,7 @@ pub enum Event {
     SendTokensTo(TokenReceiver),
     SendProblemsTo(ProblemReceiver),
     ProposeEditsTo(EditProposalReceiver),
+    ReportActivityTo(ActivityReceiver),
     /// The interface has made or refused edits that the server had proposed.
     EditsDecided(ConnectionId),
     Saved(PathBuf),
@@ -66,6 +68,8 @@ pub struct Worker {
     token_receiver: Option<TokenReceiver>,
     problem_receiver: Option<ProblemReceiver>,
     edit_receiver: Option<EditProposalReceiver>,
+    activity_receiver: Option<ActivityReceiver>,
+    reported_activity: Activity,
     /// Files whose problems would stay forever if the server stopped.
     files_with_problems: HashSet<PathBuf>,
     tokens_due: Option<Instant>,
@@ -94,6 +98,8 @@ impl Worker {
             token_receiver: None,
             problem_receiver: None,
             edit_receiver: None,
+            activity_receiver: None,
+            reported_activity: None,
             files_with_problems: HashSet::new(),
             tokens_due: None,
             typing_triggers,
@@ -115,6 +121,7 @@ impl Worker {
                 }
                 Event::SendProblemsTo(receiver) => self.problem_receiver = Some(receiver),
                 Event::ProposeEditsTo(receiver) => self.edit_receiver = Some(receiver),
+                Event::ReportActivityTo(receiver) => self.activity_receiver = Some(receiver),
                 Event::EditsDecided(id) => {
                     if let Some(connection) = self.connection.as_mut().filter(|_| id == self.last_connection) {
                         connection.report_decided_edits();
@@ -126,9 +133,22 @@ impl Worker {
                 Event::FromServer(_, ServerEvent::Disconnected) => self.handle_disconnect(),
                 Event::Stop => break,
             }
+            self.report_activity();
         }
         if let Some(connection) = self.connection {
             connection.stop();
+        }
+    }
+
+    fn report_activity(&mut self) {
+        let Some(receive) = &self.activity_receiver else {
+            return;
+        };
+        let activity = self.connection.as_ref().and_then(Connection::activity);
+        let activity = activity.map(|activity| format!("{}: {activity}", self.config.name));
+        if activity != self.reported_activity {
+            self.reported_activity.clone_from(&activity);
+            receive(activity);
         }
     }
 
@@ -284,6 +304,11 @@ impl Worker {
             (Some(method), Some(id)) => self.answer_request(&method, &id, &message["params"]),
             (Some(method), None) if method == "experimental/serverStatus" => {
                 self.follow_loading(&message["params"]);
+            }
+            (Some(method), None) if method == "$/progress" => {
+                if let Some(connection) = &mut self.connection {
+                    connection.progress.update(&message["params"]);
+                }
             }
             (Some(method), None) if method == "textDocument/publishDiagnostics" => {
                 self.deliver_problems(&message["params"]);

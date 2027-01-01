@@ -121,6 +121,8 @@ token_kinds: {
 
 Words of other types keep the color that they have without a server.
 
+Servers that load a whole project first can tell so with `$/progress` of the protocol, or with `experimental/serverStatus` like rust-analyzer. The status bar shows it with the name of the extension, such as `Rust: Indexing 45%`.
+
 ## Background programs
 
 An extension can run programs of its own next to the editor, which hear what is being worked on. This is how an extension can show it in Discord, for example:

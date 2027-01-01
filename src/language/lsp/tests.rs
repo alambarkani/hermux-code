@@ -117,6 +117,7 @@ impl Fixture {
 
 fn config(folder: &Path) -> ServerConfig {
     ServerConfig {
+        name: "Fake".to_owned(),
         command: "fake".to_owned(),
         arguments: Vec::new(),
         languages: HashMap::from([("Rust".to_owned(), "rust".to_owned())]),
@@ -278,6 +279,38 @@ fn tokens_are_sent_after_changes_but_not_while_the_project_loads() {
     peer.send(json!({"jsonrpc": "2.0", "id": 5, "method": "workspace/semanticTokens/refresh"}));
     assert_eq!(peer.receive()["result"], Value::Null);
     peer.expect("textDocument/semanticTokens/full");
+}
+
+#[test]
+fn a_busy_server_tells_what_it_does_until_it_is_ready_or_gone() {
+    let fixture = Fixture::new();
+    let (sender, arrived) = unbounded();
+    fixture.server.report_activity_to(Arc::new(move |activity| sender.send(activity).unwrap()));
+    let next = || arrived.recv_timeout(TIMEOUT).unwrap();
+    fixture.server.update_documents(vec![fixture.open("a.rs", "one")]);
+    let mut peer = fixture.peer();
+    assert_eq!(next().unwrap(), "Fake: Starting…");
+    let initialize = peer.initialize(json!({}));
+    assert_eq!(initialize["params"]["capabilities"]["window"]["workDoneProgress"], true);
+    assert_eq!(next(), None);
+
+    let status = |quiescent: bool| {
+        json!({"jsonrpc": "2.0", "method": "experimental/serverStatus", "params": {"quiescent": quiescent}})
+    };
+    let progress = |value: Value| json!({"jsonrpc": "2.0", "method": "$/progress", "params": {"token": "a", "value": value}});
+    peer.send(status(false));
+    assert_eq!(next().unwrap(), "Fake: Loading Project…");
+    peer.send(progress(json!({"kind": "begin", "title": "Indexing", "percentage": 10})));
+    assert_eq!(next().unwrap(), "Fake: Indexing 10%");
+    peer.send(progress(json!({"kind": "end"})));
+    assert_eq!(next().unwrap(), "Fake: Loading Project…");
+    peer.send(status(true));
+    assert_eq!(next(), None);
+
+    peer.send(progress(json!({"kind": "begin", "title": "Checking"})));
+    assert_eq!(next().unwrap(), "Fake: Checking…");
+    drop(peer);
+    assert_eq!(next(), None);
 }
 
 fn question<T: Send + 'static>(ask: impl FnOnce(Reply<T>)) -> Result<T, String> {

@@ -249,6 +249,9 @@ fn rust_analyzer_decides_on_the_colors_of_words() {
     ]);
     install_rust_extension(&mut driver);
     driver.open("src/main.rs");
+    driver.wait_until("the status bar shows that rust-analyzer loads", |app| {
+        app.server_activities.values().any(|activity| activity.starts_with("Rust: "))
+    });
     let color_of = |app: &HermuxApp, line: usize, word: &str| {
         let buffer = app.buffers.iter().next().unwrap();
         let start = buffer.document.line_text(line).find(word).unwrap();
@@ -272,4 +275,8 @@ fn rust_analyzer_decides_on_the_colors_of_words() {
     ] {
         assert_eq!(color_of(driver.app(), line, word), kind_color(driver.app(), kind), "{word}");
     }
+    driver.wait_until("rust-analyzer has nothing left to do", |app| app.server_activities.is_empty());
+    driver.run(Command::CloseEditor);
+    driver.open("src/main.rs");
+    assert_eq!(color_of(driver.app(), 11, "unknown_name"), kind_color(driver.app(), TokenKind::Unrecognized));
 }

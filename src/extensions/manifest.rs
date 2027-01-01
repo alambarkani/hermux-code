@@ -80,6 +80,7 @@ pub fn load(path: &Path) -> Result<Extension> {
         .language_servers
         .into_iter()
         .map(|server| ServerConfig {
+            name: manifest.name.clone(),
             command: server.command,
             arguments: server.arguments,
             languages: known_languages(server.languages, &mut notes),

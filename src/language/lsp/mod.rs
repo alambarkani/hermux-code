@@ -11,6 +11,7 @@ mod locations;
 mod messages;
 mod positions;
 mod problems;
+mod progress;
 mod questions;
 mod semantic_tokens;
 mod suggestions;
@@ -26,6 +27,7 @@ use std::thread;
 use crossbeam_channel::{Sender, unbounded};
 use serde_json::Value;
 
+use super::activity::ActivityReceiver;
 use super::code_actions::{CodeAction, CodeActionRequest, CodeActionSteps, EditProposalReceiver, ServerHandle};
 use super::code_info::ParameterHints;
 use super::formatting::FormattingRequest;
@@ -45,6 +47,8 @@ use worker::{Event, Worker};
 /// How an extension describes a language server.
 #[derive(Clone, Debug)]
 pub struct ServerConfig {
+    /// Tells the user which server something is about.
+    pub name: String,
     /// A program in the `PATH`, or a path inside of the extension's folder.
     pub command: String,
     pub arguments: Vec<String>,
@@ -124,6 +128,10 @@ impl LanguageServer for LspServer {
 
     fn send_problems_to(&self, receiver: ProblemReceiver) {
         self.send(Event::SendProblemsTo(receiver));
+    }
+
+    fn report_activity_to(&self, receiver: ActivityReceiver) {
+        self.send(Event::ReportActivityTo(receiver));
     }
 
     fn file_saved(&self, path: &Path) {

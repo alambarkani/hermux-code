@@ -4,6 +4,7 @@ use crossbeam_channel::{Receiver, unbounded};
 use eframe::egui::Context;
 
 use super::HermuxApp;
+use crate::language::activity::ServerActivity;
 use crate::language::code_actions::{EditProposal, EditProposalReceiver};
 use crate::language::problems::{FileProblems, ProblemReceiver};
 use crate::language::tokens::{DocumentTokens, TokenReceiver};
@@ -14,14 +15,30 @@ pub(super) struct LanguageReports {
     tokens: Receiver<DocumentTokens>,
     problems: Receiver<FileProblems>,
     edits: Receiver<EditProposal>,
+    activities: Receiver<ServerActivity>,
+}
+
+/// Where the language servers send their reports.
+pub(super) struct ReportReceivers {
+    pub tokens: TokenReceiver,
+    pub problems: ProblemReceiver,
+    pub edits: EditProposalReceiver,
+    pub activities: Arc<dyn Fn(ServerActivity) + Send + Sync>,
 }
 
 impl LanguageReports {
-    pub fn new(context: &Context) -> (TokenReceiver, ProblemReceiver, EditProposalReceiver, Self) {
+    pub fn new(context: &Context) -> (ReportReceivers, Self) {
         let (send_tokens, tokens) = inbox(context);
         let (send_problems, problems) = inbox(context);
         let (propose_edits, edits) = inbox(context);
-        (send_tokens, send_problems, propose_edits, Self { tokens, problems, edits })
+        let (send_activities, activities) = inbox(context);
+        let receivers = ReportReceivers {
+            tokens: send_tokens,
+            problems: send_problems,
+            edits: propose_edits,
+            activities: send_activities,
+        };
+        (receivers, Self { tokens, problems, edits, activities })
     }
 }
 
@@ -53,6 +70,12 @@ impl HermuxApp {
         }
         for problems in reports.problems.try_iter() {
             self.problems.replace(problems);
+        }
+        for ServerActivity { server, activity } in reports.activities.try_iter() {
+            match activity {
+                Some(activity) => self.server_activities.insert(server, activity),
+                None => self.server_activities.remove(&server),
+            };
         }
         let proposals: Vec<EditProposal> = reports.edits.try_iter().collect();
         self.update_problems_in_buffers();

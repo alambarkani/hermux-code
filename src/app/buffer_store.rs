@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-
+use super::closed_file_tokens::ClosedFileTokens;
 use crate::editor::buffer::{Buffer, BufferId};
 use crate::editor::document::Document;
 use crate::editor::editing::Indentation;
@@ -17,6 +17,7 @@ use crate::workspace::is_same_path;
 pub struct BufferStore {
     buffers: Vec<Buffer>,
     last_id: BufferId,
+    closed_file_tokens: ClosedFileTokens,
 }
 
 impl BufferStore {
@@ -80,14 +81,29 @@ impl BufferStore {
 
     fn add(&mut self, document: Document, theme: &Arc<CodeTheme>, indentation: Indentation) -> BufferId {
         self.last_id += 1;
-        self.buffers
-            .push(Buffer::new(self.last_id, document, Arc::clone(theme), indentation));
+        let mut buffer = Buffer::new(self.last_id, document, Arc::clone(theme), indentation);
+        if let Some(path) = buffer.document.path()
+            && let Some(tokens) = self.closed_file_tokens.take(path, buffer.highlighter.syntax_name())
+        {
+            buffer.restore_tokens(tokens);
+        }
+        self.buffers.push(buffer);
         self.last_id
     }
 
     pub fn remove(&mut self, id: BufferId) -> Option<Buffer> {
         let index = self.buffers.iter().position(|buffer| buffer.id == id)?;
-        Some(self.buffers.remove(index))
+        let mut buffer = self.buffers.remove(index);
+        if let Some(tokens) = buffer.take_tokens() {
+            self.closed_file_tokens.remember(buffer.highlighter.syntax_name(), tokens);
+        }
+        Some(buffer)
+    }
+
+    /// Forgets what language servers have said about the words in all files.
+    pub fn clear_tokens(&mut self) {
+        self.buffers.iter_mut().for_each(Buffer::clear_tokens);
+        self.closed_file_tokens.clear();
     }
 
     pub fn unsaved(&self) -> Vec<BufferId> {

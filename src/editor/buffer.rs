@@ -89,6 +89,21 @@ impl Buffer {
         }
     }
 
+    /// Uses tokens from before the file was closed. They stay in all lines that are still the same.
+    pub fn restore_tokens(&mut self, tokens: DocumentTokens) {
+        self.apply_line_changes();
+        let overlay = LineOverlay::for_changed_text(tokens.text, tokens.lines, self.document.rope());
+        self.token_overlay = Some(overlay);
+        self.token_revision += 1;
+    }
+
+    pub fn take_tokens(&mut self) -> Option<DocumentTokens> {
+        let path = self.document.path()?.to_path_buf();
+        let (text, lines) = self.token_overlay.take()?.into_reported();
+        self.token_revision += 1;
+        Some(DocumentTokens { path, text, lines })
+    }
+
     pub fn clear_tokens(&mut self) {
         self.token_overlay = None;
         self.token_revision += 1;

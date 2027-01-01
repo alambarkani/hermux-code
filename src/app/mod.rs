@@ -1,6 +1,7 @@
 pub mod action;
 mod background;
 mod buffer_store;
+mod closed_file_tokens;
 pub mod command;
 mod code_assist;
 mod command_handler;
@@ -30,6 +31,7 @@ mod update_handler;
 mod tests;
 mod workspace_edit;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -98,6 +100,8 @@ pub struct HermuxApp {
     background_programs: BackgroundPrograms,
     document_sync: DocumentSync,
     language_reports: Option<LanguageReports>,
+    /// What busy language servers do, by their position.
+    server_activities: BTreeMap<usize, String>,
     problems: ProblemList,
     groups: EditorGroups,
     history: NavigationHistory,
@@ -164,6 +168,7 @@ impl HermuxApp {
             background_programs: BackgroundPrograms::default(),
             document_sync: DocumentSync::default(),
             language_reports: None,
+            server_activities: BTreeMap::new(),
             problems: ProblemList::default(),
             groups: EditorGroups::default(),
             history: NavigationHistory::default(),

@@ -19,6 +19,8 @@ pub struct StatusBar<'a> {
     /// In the whole project.
     pub error_count: usize,
     pub warning_count: usize,
+    /// What a language server is busy with.
+    pub server_activity: Option<&'a str>,
     /// First half of a two-part shortcut that was pressed.
     pub pending_shortcut: Option<String>,
 }
@@ -31,6 +33,9 @@ impl StatusBar<'_> {
         self.show_missing_trust(&mut left, actions);
         self.show_repository(&mut left, actions);
         self.show_problems(&mut left, actions);
+        if let Some(activity) = self.server_activity {
+            item(&mut left, self.theme, Some(icons::SYNC), activity, "");
+        }
         if let Some(pending) = &self.pending_shortcut {
             let text = format!("({pending}) was pressed. Waiting for the second key…");
             item(&mut left, self.theme, None, &text, "");

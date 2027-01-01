@@ -71,8 +71,8 @@ impl LanguageServer for FakeServer {
 fn editing(text: &str) -> (Driver, Arc<FakeServer>) {
     let mut driver = Driver::new(&[("a.rs", text), ("b.rs", "a();\n")]);
     let server = Arc::new(FakeServer::default());
-    let (_, _, propose_edits, reports) = crate::app::language_reports::LanguageReports::new(&driver.app().context.clone());
-    server.propose_edits_to(propose_edits);
+    let (receivers, reports) = crate::app::language_reports::LanguageReports::new(&driver.app().context.clone());
+    server.propose_edits_to(receivers.edits);
     driver.app().language_reports = Some(reports);
     driver.app().language_servers.register(server.clone());
     driver.open("a.rs");

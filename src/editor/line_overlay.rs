@@ -63,6 +63,11 @@ impl<T: LinePart> LineOverlay<T> {
         Self { text, parts, origins }
     }
 
+    /// The text and its parts as they were reported.
+    pub fn into_reported(self) -> (Rope, Vec<Vec<T>>) {
+        (self.text, self.parts)
+    }
+
     /// The current lines that had parts, with these as they were.
     pub fn occupied_lines(&self) -> impl Iterator<Item = (usize, &[T])> {
         self.origins.iter().enumerate().filter_map(|(line, origin)| {

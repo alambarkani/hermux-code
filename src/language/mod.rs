@@ -1,5 +1,6 @@
 //! The connection to language servers. The editor has none itself: extensions bring them.
 
+pub mod activity;
 pub mod code_actions;
 pub mod code_info;
 pub mod formatting;
@@ -18,6 +19,7 @@ use std::sync::Arc;
 
 use ropey::Rope;
 
+use activity::{ActivityReceiver, ServerActivity};
 use code_actions::{CodeAction, CodeActionRequest, CodeActionSteps, EditProposalReceiver, ServerHandle};
 use code_info::ParameterHints;
 use formatting::FormattingRequest;
@@ -60,6 +62,9 @@ pub trait LanguageServer: Send + Sync {
 
     /// Makes the server report mistakes in the code whenever it finds or no longer finds them.
     fn send_problems_to(&self, _receiver: ProblemReceiver) {}
+
+    /// Makes the server tell what it is busy with, such as loading a project.
+    fn report_activity_to(&self, _receiver: ActivityReceiver) {}
 
     /// Tells about an open file after an update with its text. Some mistakes are only looked for
     /// in saved files.
@@ -159,6 +164,13 @@ impl LanguageServers {
     pub fn send_problems_to(&self, receiver: &ProblemReceiver) {
         for server in &self.servers {
             server.send_problems_to(Arc::clone(receiver));
+        }
+    }
+
+    pub fn report_activities_to(&self, receiver: &Arc<dyn Fn(ServerActivity) + Send + Sync>) {
+        for (index, server) in self.servers.iter().enumerate() {
+            let receive = Arc::clone(receiver);
+            server.report_activity_to(Arc::new(move |activity| receive(ServerActivity { server: index, activity })));
         }
     }
 

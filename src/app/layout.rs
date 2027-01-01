@@ -165,6 +165,7 @@ impl HermuxApp {
             update: self.updater.state(),
             error_count: self.problems.count(Severity::Error),
             warning_count: self.problems.count(Severity::Warning),
+            server_activity: self.server_activities.values().next().map(String::as_str),
             pending_shortcut: self.pending_key.map(|key| key.label()),
         }
         .show(ui, &mut self.actions);

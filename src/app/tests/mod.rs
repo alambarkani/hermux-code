@@ -6,6 +6,7 @@ mod encodings;
 mod extensions;
 mod files;
 mod folder_trust;
+mod language_reports;
 mod problems;
 mod recovery;
 mod renaming;

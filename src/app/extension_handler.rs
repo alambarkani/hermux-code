@@ -7,7 +7,6 @@ use super::HermuxApp;
 use super::action::Action;
 use super::code_assist::CodeAssist;
 use super::language_reports::LanguageReports;
-use crate::editor::buffer::Buffer;
 use crate::extensions::background_program::BackgroundPrograms;
 use crate::extensions::{has_extension, load_extensions};
 use crate::extensions::marketplace::MarketplaceEvent;
@@ -195,7 +194,8 @@ impl HermuxApp {
         self.document_sync.reset();
         self.language_reports = None;
         self.problems.clear();
-        self.buffers.iter_mut().for_each(Buffer::clear_tokens);
+        self.server_activities.clear();
+        self.buffers.clear_tokens();
         self.symbol_rename = None;
         self.code_assist = CodeAssist::default();
     }
@@ -211,10 +211,11 @@ impl HermuxApp {
         for config in self.extensions.extensions.iter().flat_map(|extension| extension.configured_servers(&self.extension_settings)) {
             servers.register(Arc::new(LspServer::new(config, workspace())));
         }
-        let (send_tokens, send_problems, propose_edits, reports) = LanguageReports::new(&self.context);
-        servers.send_tokens_to(&send_tokens);
-        servers.send_problems_to(&send_problems);
-        servers.propose_edits_to(&propose_edits);
+        let (receivers, reports) = LanguageReports::new(&self.context);
+        servers.send_tokens_to(&receivers.tokens);
+        servers.send_problems_to(&receivers.problems);
+        servers.propose_edits_to(&receivers.edits);
+        servers.report_activities_to(&receivers.activities);
         self.stop_language_servers();
         self.language_reports = Some(reports);
         self.language_servers = servers;

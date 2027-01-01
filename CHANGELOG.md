@@ -1,5 +1,10 @@
 # What's new in HermuxCode
 
+## 0.12.1
+
+- The status bar shows when a language server is loading a project, and how far it is. Until then, colors and suggestions are not exact yet.
+- Files that are closed and opened again have their exact colors at once.
+
 ## 0.12.0
 
 This is the beta of version 1.0. From here on, only bugs are fixed until 1.0 is ready. Please [report](https://github.com/alambarkani/hermux-code/issues) what does not work.

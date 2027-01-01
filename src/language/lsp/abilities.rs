@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::code_actions;
 use super::problems;
+use super::progress;
 use super::semantic_tokens::{self, TokenLegend};
 use super::suggestions;
 use crate::language::suggestions::TypingTriggers;
@@ -41,6 +42,7 @@ pub fn client_capabilities() -> Value {
                 },
             },
         },
+        "window": progress::client_capabilities(),
         "experimental": {"serverStatusNotification": true},
     })
 }
