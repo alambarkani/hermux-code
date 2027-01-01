@@ -1,8 +1,10 @@
+pub mod companion_files;
 pub mod file_filter;
 pub mod file_index;
 pub mod file_operations;
 mod file_searcher;
 pub mod file_tree;
+pub mod hidden_files;
 pub mod text_search;
 pub mod trust;
 pub mod watcher;
@@ -24,6 +26,11 @@ pub fn is_same_path(first: &Path, second: &Path) -> bool {
 
 pub fn is_inside(path: &Path, folder: &Path) -> bool {
     comparable(path).starts_with(&comparable(folder))
+}
+
+/// Tells which kind of project a folder belongs to, also if only a part of the project is open.
+fn is_in_folder_with(folder: &Path, file: &str) -> bool {
+    folder.ancestors().any(|ancestor| ancestor.join(file).is_file())
 }
 
 /// Ends with a separator, so that `C:\app` does not cover `C:\app-other`.

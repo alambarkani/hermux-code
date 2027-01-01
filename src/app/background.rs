@@ -243,6 +243,7 @@ impl HermuxApp {
         let theme_changed = settings.theme != self.settings.theme;
         let fallback_changed = settings.fallback_encoding != self.settings.fallback_encoding;
         self.settings = settings;
+        self.update_hidden_files();
         if fallback_changed {
             // They read files on their own.
             self.start_language_servers();

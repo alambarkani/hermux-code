@@ -39,6 +39,8 @@ pub struct Settings {
     pub fallback_encoding: TextEncoding,
     /// Program for new terminals. Empty means the system default.
     pub terminal_shell: String,
+    /// Those that extensions hide.
+    pub show_hidden_files: bool,
     pub restore_session: bool,
     pub check_for_updates: bool,
 }
@@ -61,6 +63,7 @@ impl Default for Settings {
             trim_trailing_whitespace: false,
             fallback_encoding: TextEncoding::WESTERN,
             terminal_shell: String::new(),
+            show_hidden_files: false,
             restore_session: true,
             check_for_updates: true,
         }

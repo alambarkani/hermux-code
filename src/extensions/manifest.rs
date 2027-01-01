@@ -15,6 +15,8 @@ use super::{Extension, is_link};
 use crate::editor::highlighter::syntax_names;
 use crate::language::lsp::ServerConfig;
 use crate::language::tokens::TokenKind;
+use crate::workspace::companion_files::CompanionRule;
+use crate::workspace::hidden_files::HidingRule;
 
 /// Read on its own first, because a newer editor may know manifests that this one cannot read.
 #[derive(Deserialize)]
@@ -36,6 +38,10 @@ struct Manifest {
     background_programs: Vec<ProgramManifest>,
     #[serde(default)]
     settings: Vec<SettingDefinition>,
+    #[serde(default)]
+    hidden_files: Vec<HidingRule>,
+    #[serde(default)]
+    companion_files: Vec<CompanionRule>,
 }
 
 #[derive(Deserialize)]
@@ -77,6 +83,12 @@ pub fn load(path: &Path) -> Result<Extension> {
     for setting in &manifest.settings {
         setting.check().map_err(Error::msg)?;
     }
+    for rule in &manifest.hidden_files {
+        rule.check().map_err(Error::msg)?;
+    }
+    for rule in &manifest.companion_files {
+        rule.check().map_err(Error::msg)?;
+    }
     let folder = path.parent().unwrap_or(Path::new(""));
     let language_servers = manifest
         .language_servers
@@ -112,6 +124,8 @@ pub fn load(path: &Path) -> Result<Extension> {
         language_servers,
         background_programs,
         settings: manifest.settings,
+        hidden_files: manifest.hidden_files,
+        companion_files: manifest.companion_files,
         notes,
     })
 }

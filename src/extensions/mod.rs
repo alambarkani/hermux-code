@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use semver::Version;
 
 use crate::language::lsp::ServerConfig;
+use crate::workspace::companion_files::CompanionRule;
+use crate::workspace::hidden_files::HidingRule;
 use background_program::ProgramConfig;
 use settings::{ExtensionSettings, SettingDefinition};
 
@@ -32,6 +34,8 @@ pub struct Extension {
     pub language_servers: Vec<ServerConfig>,
     pub background_programs: Vec<ProgramConfig>,
     pub settings: Vec<SettingDefinition>,
+    pub hidden_files: Vec<HidingRule>,
+    pub companion_files: Vec<CompanionRule>,
     /// What was ignored in the manifest, for whoever develops the extension.
     pub notes: Vec<String>,
 }

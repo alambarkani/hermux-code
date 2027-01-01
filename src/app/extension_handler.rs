@@ -14,6 +14,8 @@ use crate::language::LanguageServers;
 use crate::language::lsp::{LspServer, Workspace};
 use crate::ui::dialog::{Dialog, DialogChoice};
 use crate::ui::extension_page::ExtensionSection;
+use crate::workspace::companion_files::{Companion, companions_of};
+use crate::workspace::hidden_files::HiddenFiles;
 
 impl HermuxApp {
     pub(super) fn load_extensions(&mut self) {
@@ -32,6 +34,35 @@ impl HermuxApp {
         }
         self.start_language_servers();
         self.start_background_programs();
+        self.update_hidden_files();
+    }
+
+    pub(super) fn hidden_files(&self, folder: &Path) -> HiddenFiles {
+        if self.settings.show_hidden_files {
+            return HiddenFiles::default();
+        }
+        let rules = self.extensions.extensions.iter().flat_map(|extension| &extension.hidden_files);
+        HiddenFiles::in_folder(folder, rules)
+    }
+
+    /// The files that have to be renamed and deleted together with this one.
+    pub(super) fn companions_of(&self, path: &Path) -> Vec<Companion> {
+        let Some(folder) = &self.folder else {
+            return Vec::new();
+        };
+        let rules = self.extensions.extensions.iter().flat_map(|extension| &extension.companion_files);
+        companions_of(path, &folder.root, rules)
+    }
+
+    pub(super) fn update_hidden_files(&mut self) {
+        let Some(root) = self.folder.as_ref().map(|folder| folder.root.clone()) else {
+            return;
+        };
+        let hidden = self.hidden_files(&root);
+        self.search.hidden_patterns = hidden.patterns().to_owned();
+        if let Some(folder) = &mut self.folder {
+            folder.hide(hidden, &self.context);
+        }
     }
 
     fn start_background_programs(&mut self) {

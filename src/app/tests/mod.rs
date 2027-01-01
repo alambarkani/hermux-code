@@ -1,5 +1,6 @@
 mod code_assist;
 mod code_changes;
+mod companion_files;
 mod csharp;
 mod driver;
 mod editing;
@@ -8,6 +9,7 @@ mod extensions;
 mod files;
 mod folder_trust;
 mod language_reports;
+mod hidden_files;
 mod open_requests;
 mod problems;
 mod recovery;

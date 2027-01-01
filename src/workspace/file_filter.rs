@@ -23,6 +23,10 @@ impl FileFilter {
         };
     }
 
+    pub fn also_excluding(&self, patterns: &str) -> Self {
+        Self { include: self.include.clone(), exclude: [&self.exclude, patterns].join(",") }
+    }
+
     pub fn compile(&self) -> Result<CompiledFileFilter, String> {
         let include = parse_patterns(&self.include);
         let exclude = parse_patterns(&self.exclude);

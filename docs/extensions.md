@@ -48,6 +48,33 @@ All language servers and background programs of the extension receive the values
 
 What the user has changed is stored in `extension-settings.json` in the configuration folder. Updates and uninstalling keep it.
 
+## Hidden files
+
+An extension can hide files that only tools need, from the explorer, quick open and the search. This one does it for Unity projects. Needs HermuxCode 1.2.0:
+
+```ron
+hidden_files: [
+    (
+        with_file: "ProjectSettings/ProjectVersion.txt",
+        patterns: ["*.meta", "/*.csproj"],
+    ),
+],
+```
+
+It only counts if the open folder, or one above it, contains the file `with_file`. The `patterns` are those of the search: a name matches anywhere, and with a slash in front only at the top of the open folder. Folders can be hidden as well. Users see everything with **Show Hidden Files** in the settings.
+
+## Companion files
+
+Some tools keep a file next to every other one, and lose track if only one of them is renamed. Renaming or deleting `a.png` in the explorer does the same to `a.png.meta` with this. Needs HermuxCode 1.2.0:
+
+```ron
+companion_files: [
+    (with_file: "ProjectSettings/ProjectVersion.txt", ending: ".meta"),
+],
+```
+
+The `ending` comes after the whole name, for files as well as folders. If a companion cannot be renamed, for example because the new name is taken, nothing is.
+
 ## Language servers
 
 HermuxCode does not understand code by itself. Extensions connect it to language servers, which speak the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/). This one uses `gopls`, which has to be installed separately:

@@ -1,5 +1,11 @@
 # What's new in HermuxCode
 
+## 1.2.0
+
+- Extensions can hide files that only tools need. The Unity extension 0.2.0 hides `.meta` files and generated project files. **Show Hidden Files** in the settings lists them again.
+- Renaming or deleting a file or folder can take files along that belong to it. In Unity projects, this keeps the `.meta` files with their files.
+- Scripts open at their line from Unity projects without the package for HermuxCode too, instead of with an error about `-g`.
+
 ## 1.1.0
 
 - Unity can open scripts and errors in HermuxCode at their line, in the window that already shows the project. It needs the [package for Unity](https://github.com/alambarkani/hermux-extensions/tree/main/unity-package).

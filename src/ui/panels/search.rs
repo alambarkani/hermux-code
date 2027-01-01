@@ -32,6 +32,8 @@ const EXCLUDE_FIELD: &str = "search-exclude";
 pub struct SearchPanel {
     pub query: SearchQuery,
     pub filter: FileFilter,
+    /// Left out without telling in the fields.
+    pub hidden_patterns: String,
     pub replacement: String,
     pub shows_replace: bool,
     pub search: TextSearch,
@@ -79,7 +81,7 @@ impl SearchPanel {
     }
 
     fn is_up_to_date(&self) -> bool {
-        let is_requested = |request: &SearchRequest| request.query == self.query && request.filter == self.filter;
+        let is_requested = |request: &SearchRequest| request.query == self.query && request.filter == self.complete_filter();
         self.planned_start.is_none() && self.requested.as_ref().is_some_and(is_requested)
     }
 
@@ -189,13 +191,17 @@ impl SearchPanel {
         }
     }
 
+    fn complete_filter(&self) -> FileFilter {
+        self.filter.also_excluding(&self.hidden_patterns)
+    }
+
     /// Waits for a short pause in typing before searching.
     fn start_when_ready(&mut self, ui: &Ui, root: Option<&Path>, decoding: Decoding) {
         let now = ui.input(|input| input.time);
         let request = SearchRequest {
             root: root.map(Path::to_path_buf),
             query: self.query.clone(),
-            filter: self.filter.clone(),
+            filter: self.complete_filter(),
             decoding,
         };
         if self.requested.as_ref() != Some(&request) {
@@ -217,7 +223,7 @@ impl SearchPanel {
         match root {
             Some(root) => {
                 let context = ui.ctx().clone();
-                self.search.start(root, &self.query, &self.filter, decoding, move || context.request_repaint());
+                self.search.start(root, &self.query, &self.complete_filter(), decoding, move || context.request_repaint());
             }
             None => self.search.clear(),
         }

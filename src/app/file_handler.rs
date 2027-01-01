@@ -12,6 +12,7 @@ use crate::editor::selection::Selection;
 use crate::editor::text_decoding::Decoding;
 use crate::editor::text_file;
 use crate::ui::dialog::{Dialog, DialogChoice};
+use crate::workspace::companion_files::{Companion, Move, rename_together};
 use crate::workspace::{file_operations, is_same_path, relative_label};
 
 impl HermuxApp {
@@ -25,7 +26,9 @@ impl HermuxApp {
         self.search.search.clear();
         self.groups.close_tabs_without_buffers();
         let trust = self.trust_decision(path);
-        self.folder = Some(OpenFolder::new(path, trust == Some(true), &self.context));
+        let hidden = self.hidden_files(path);
+        self.search.hidden_patterns = hidden.patterns().to_owned();
+        self.folder = Some(OpenFolder::new(path, trust == Some(true), hidden, &self.context));
         if trust.is_none() {
             self.ask_to_trust(path.to_path_buf());
         }
@@ -305,38 +308,49 @@ impl HermuxApp {
     }
 
     pub(super) fn rename_item(&mut self, path: &Path, name: &str) {
-        let target = match file_operations::rename(path, name) {
-            Ok(target) => target,
+        let moves = match rename_together(path, name, &self.companions_of(path)) {
+            Ok(moves) => moves,
             Err(error) => {
                 self.notifications.error(format!("{error:#}."));
                 return;
             }
         };
-        // Open files follow, also when a folder above them was renamed.
+        for renamed in &moves {
+            self.follow_renamed(renamed);
+        }
+        if let Some(folder) = &mut self.folder {
+            folder.tree.refresh();
+        }
+        if let Some(item) = moves.last() {
+            self.explorer.select(&item.to);
+        }
+    }
+
+    /// Open files follow, also when a folder above them was renamed.
+    fn follow_renamed(&mut self, renamed: &Move) {
         let theme = Arc::clone(&self.theme.code);
         for buffer in self.buffers.iter_mut() {
             let moved = buffer
                 .document
                 .path()
-                .and_then(|open| open.strip_prefix(path).ok())
-                .map(|rest| if rest.as_os_str().is_empty() { target.clone() } else { target.join(rest) });
+                .and_then(|open| open.strip_prefix(&renamed.from).ok())
+                .map(|rest| if rest.as_os_str().is_empty() { renamed.to.clone() } else { renamed.to.join(rest) });
             if let Some(moved) = moved {
                 buffer.document.set_path(moved);
                 buffer.redetect_syntax(Arc::clone(&theme));
             }
         }
-        if let Some(folder) = &mut self.folder {
-            folder.tree.refresh();
-        }
-        self.explorer.select(&target);
     }
 
     pub(super) fn ask_to_delete(&mut self, path: PathBuf) {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let kind = if path.is_dir() { "the folder" } else { "the file" };
+        let companions: Vec<String> = self.companions_of(&path).iter().map(Companion::name).collect();
+        let together =
+            if companions.is_empty() { String::new() } else { format!(" together with {}", companions.join(" and ")) };
         self.dialog = Some(Dialog {
             title: format!("Delete {kind} \"{name}\"?"),
-            detail: "It is moved to the Recycle Bin, so you can restore it.".to_owned(),
+            detail: format!("It is moved to the Recycle Bin{together}, so you can restore it."),
             choices: vec![
                 DialogChoice::new("Move to Recycle Bin", Action::Delete(path)),
                 DialogChoice::cancel(),
@@ -346,10 +360,24 @@ impl HermuxApp {
 
     /// Unsaved edits of deleted files stay open, so nothing is lost by accident.
     pub(super) fn delete_item(&mut self, path: &Path) {
+        let companions = self.companions_of(path);
         if let Err(error) = file_operations::move_to_trash(path) {
             self.notifications.error(format!("{error:#}."));
             return;
         }
+        self.close_deleted(path);
+        for companion in companions {
+            match file_operations::move_to_trash(&companion.path) {
+                Ok(()) => self.close_deleted(&companion.path),
+                Err(error) => self.notifications.error(format!("{} was left behind: {error:#}.", companion.name())),
+            }
+        }
+        if let Some(folder) = &mut self.folder {
+            folder.tree.refresh();
+        }
+    }
+
+    fn close_deleted(&mut self, path: &Path) {
         let closed: Vec<BufferId> = self
             .buffers
             .iter()
@@ -361,9 +389,6 @@ impl HermuxApp {
         for id in closed {
             self.groups.close_buffer(id);
             self.buffers.remove(id);
-        }
-        if let Some(folder) = &mut self.folder {
-            folder.tree.refresh();
         }
     }
 

@@ -3,6 +3,9 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::hidden_files::HiddenFiles;
+use super::relative_label;
+
 /// Folders that only hold version control data, hidden as in VS Code.
 const HIDDEN_NAMES: [&str; 4] = [".git", ".svn", ".hg", ".DS_Store"];
 
@@ -29,6 +32,7 @@ pub struct FileTree {
     expanded: HashSet<PathBuf>,
     children: HashMap<PathBuf, Vec<Entry>>,
     rows: Option<Vec<TreeRow>>,
+    hidden: HiddenFiles,
 }
 
 impl FileTree {
@@ -38,7 +42,13 @@ impl FileTree {
             expanded: HashSet::new(),
             children: HashMap::new(),
             rows: None,
+            hidden: HiddenFiles::default(),
         }
+    }
+
+    pub fn hide(&mut self, hidden: HiddenFiles) {
+        self.hidden = hidden;
+        self.refresh();
     }
 
     pub fn root(&self) -> &Path {
@@ -94,7 +104,13 @@ impl FileTree {
         let entries = self
             .children
             .entry(directory.to_path_buf())
-            .or_insert_with(|| read_directory(directory))
+            .or_insert_with(|| {
+                let mut entries = read_directory(directory);
+                entries.retain(|entry| {
+                    !self.hidden.hides(&relative_label(Some(&self.root), &entry.path), entry.is_directory)
+                });
+                entries
+            })
             .clone();
         for entry in entries {
             let is_expanded = entry.is_directory && self.expanded.contains(&entry.path);

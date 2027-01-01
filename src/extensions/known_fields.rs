@@ -11,10 +11,14 @@ const MANIFEST: &[&str] = &[
     "language_servers",
     "background_programs",
     "settings",
+    "hidden_files",
+    "companion_files",
 ];
 const LANGUAGE_SERVER: &[&str] =
     &["command", "arguments", "languages", "token_kinds", "initialization_options", "settings", "is_supplement"];
 const BACKGROUND_PROGRAM: &[&str] = &["command", "arguments", "settings"];
+const HIDING_RULE: &[&str] = &["with_file", "patterns"];
+const COMPANION_RULE: &[&str] = &["with_file", "ending"];
 const SETTING: &[&str] = &["key", "title", "description", "default", "choices"];
 const CHOICE: &[&str] = &["value", "label"];
 
@@ -25,6 +29,12 @@ pub fn unknown_fields(manifest: &Value) -> Vec<String> {
     }
     for program in items(manifest, "background_programs") {
         unknown.extend(unknown_in(program, BACKGROUND_PROGRAM));
+    }
+    for rule in items(manifest, "hidden_files") {
+        unknown.extend(unknown_in(rule, HIDING_RULE));
+    }
+    for rule in items(manifest, "companion_files") {
+        unknown.extend(unknown_in(rule, COMPANION_RULE));
     }
     for setting in items(manifest, "settings") {
         unknown.extend(unknown_in(setting, SETTING));
@@ -61,8 +71,10 @@ mod tests {
             )],
             background_programs: [(command: "", arguments: [], settings: {"free": 1}, langauges: [])],
             settings: [(key: "", title: "", description: "", default: 1, choices: [(value: "", label: "", icon: "")])],
+            hidden_files: [(with_file: "", patterns: [], paterns: [])],
+            companion_files: [(with_file: "", ending: "", endings: [])],
         )"#;
         let manifest: Value = ron::from_str(manifest).unwrap();
-        assert_eq!(unknown_fields(&manifest), ["comand", "icon", "langauges", "nmae"]);
+        assert_eq!(unknown_fields(&manifest), ["comand", "endings", "icon", "langauges", "nmae", "paterns"]);
     }
 }
