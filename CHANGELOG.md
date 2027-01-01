@@ -1,5 +1,9 @@
 # What's new in HermuxCode
 
+## 0.12.2
+
+- Quick fixes, refactorings and formatting by a language server no longer leave stray line ending characters in files, which could happen with C#.
+
 ## 0.12.1
 
 - The status bar shows when a language server is loading a project, and how far it is. Until then, colors and suggestions are not exact yet.

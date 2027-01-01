@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde::de::IgnoredAny;
 use serde_json::Value;
 use url::Url;
@@ -39,7 +39,13 @@ struct DocumentIdentifier {
 #[serde(rename_all = "camelCase")]
 pub struct LspTextEdit {
     pub range: LspRange,
+    #[serde(deserialize_with = "without_carriage_returns")]
     pub new_text: String,
+}
+
+/// The editor ends lines with `\n` only. An edit can also end between `\r` and a `\n` that is already there.
+fn without_carriage_returns<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Ok(String::deserialize(deserializer)?.replace('\r', ""))
 }
 
 #[derive(Serialize, Deserialize)]
@@ -129,6 +135,13 @@ mod tests {
             "range": {"start": {"line": 0, "character": character}, "end": {"line": 0, "character": character + 1}},
             "newText": "x",
         })
+    }
+
+    #[test]
+    fn edits_never_bring_carriage_returns() {
+        let mut edit = edit(0);
+        edit["newText"] = json!("a\r\nb\r");
+        assert_eq!(serde_json::from_value::<LspTextEdit>(edit).unwrap().new_text, "a\nb");
     }
 
     #[test]
