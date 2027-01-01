@@ -120,6 +120,7 @@ fn config(folder: &Path) -> ServerConfig {
         name: "Fake".to_owned(),
         command: "fake".to_owned(),
         arguments: Vec::new(),
+        environment: HashMap::new(),
         languages: HashMap::from([("Rust".to_owned(), "rust".to_owned())]),
         token_kinds: HashMap::from([("magic".to_owned(), TokenKind::Macro)]),
         initialization_options: json!({"fast": true}),

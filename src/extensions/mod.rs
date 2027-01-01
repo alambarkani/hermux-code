@@ -256,6 +256,21 @@ mod tests {
     }
 
     #[test]
+    fn environment_variables_can_name_files_of_the_extension() {
+        let folder = tempfile::tempdir().unwrap();
+        write_extension(
+            folder.path(),
+            "csharp",
+            r#"(name: "C#", language_servers: [(
+                command: "server", languages: {}, environment: {"RULES": "{extension}/rules.props", "MODE": "fast"},
+            )])"#,
+        );
+        let environment = load_extensions(folder.path()).extensions.remove(0).language_servers.remove(0).environment;
+        assert_eq!(environment["MODE"], "fast");
+        assert_eq!(Path::new(&environment["RULES"]), folder.path().join("csharp/rules.props"));
+    }
+
+    #[test]
     fn options_for_the_server_keep_their_names_and_types() {
         let folder = tempfile::tempdir().unwrap();
         write_extension(

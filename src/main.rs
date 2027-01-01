@@ -22,11 +22,17 @@ mod ui;
 mod updater;
 mod workspace;
 
+use std::time::Duration;
+
 use app::HermuxApp;
 use command_line::CommandLine;
 use eframe::egui::ViewportBuilder;
+use process::launcher::TIME_TO_EXIT;
+use process::running_programs;
 use settings::ConfigStore;
 
+/// The window is already gone by then, so nobody has to watch this.
+const PATIENCE_WITH_PROGRAMS: Duration = TIME_TO_EXIT.saturating_add(Duration::from_secs(1));
 const ICON: &[u8] = include_bytes!("../assets/branding/HermuxCode_AppIcon.png");
 
 fn main() -> eframe::Result {
@@ -62,6 +68,7 @@ fn main() -> eframe::Result {
             )))
         }),
     );
+    running_programs::wait_until_all_ended(PATIENCE_WITH_PROGRAMS);
     if let Err(error) = &result {
         let _ = crash_log::record(&crash_log, &format!("The window could not be opened: {error}"));
     }

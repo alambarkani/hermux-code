@@ -1,5 +1,6 @@
 //! Programs of extensions that run next to the editor and hear what is being worked on.
 
+use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -57,7 +58,13 @@ impl BackgroundPrograms {
         let programs = configs.into_iter().map(|config| {
             let launched = config.clone();
             let launch: Launch = Box::new(move || {
-                launch_program("program", &launched.command, &launched.arguments, &launched.extension_folder)
+                launch_program(
+                    "program",
+                    &launched.command,
+                    &launched.arguments,
+                    &HashMap::new(),
+                    &launched.extension_folder,
+                )
             });
             (config, launch)
         });

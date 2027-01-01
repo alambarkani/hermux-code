@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
@@ -10,8 +10,10 @@ use crossbeam_channel::{Receiver, bounded};
 
 use super::hide_console_window;
 use super::program::find_program;
+use super::running_programs::Running;
 
-const TIME_TO_EXIT: Duration = Duration::from_secs(2);
+/// How long a program may go on after its input was closed.
+pub const TIME_TO_EXIT: Duration = Duration::from_secs(2);
 const TIME_TO_READ_ERRORS: Duration = Duration::from_millis(500);
 const REMEMBERED_ERROR_LINES: usize = 3;
 
@@ -29,6 +31,7 @@ pub struct RunningProcess {
     last_errors: Arc<Mutex<VecDeque<String>>>,
     /// Disconnects once all errors have been read.
     errors_end: Receiver<()>,
+    _running: Running,
 }
 
 impl RunningProcess {
@@ -58,6 +61,7 @@ pub fn launch_program(
     kind: &str,
     command_name: &str,
     arguments: &[String],
+    environment: &HashMap<String, String>,
     extension_folder: &Path,
 ) -> Result<Launched, String> {
     let program = find_program(command_name, extension_folder)
@@ -65,6 +69,7 @@ pub fn launch_program(
     let mut command = Command::new(program);
     command
         .args(arguments)
+        .envs(environment)
         // Not the open folder: Windows would look for further programs there first.
         .current_dir(extension_folder)
         .stdin(Stdio::piped())
@@ -88,7 +93,7 @@ pub fn launch_program(
     Ok(Launched {
         input: Box::new(input),
         output: Box::new(output),
-        process: Some(RunningProcess { child, last_errors, errors_end }),
+        process: Some(RunningProcess { child, last_errors, errors_end, _running: Running::new() }),
     })
 }
 

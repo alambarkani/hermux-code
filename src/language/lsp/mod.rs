@@ -52,6 +52,8 @@ pub struct ServerConfig {
     /// A program in the `PATH`, or a path inside of the extension's folder.
     pub command: String,
     pub arguments: Vec<String>,
+    /// Variables that the program gets in addition to those of the editor.
+    pub environment: HashMap<String, String>,
     /// From the names in the language picker to the identifiers of the protocol.
     pub languages: HashMap<String, String>,
     /// What the names mean by which this server calls its token types, beyond the standard ones.
@@ -82,7 +84,13 @@ impl LspServer {
     pub fn new(config: ServerConfig, workspace: Workspace) -> Self {
         let program = config.clone();
         Self::with_launcher(config, workspace, Box::new(move || {
-            launch_program("language server", &program.command, &program.arguments, &program.extension_folder)
+            launch_program(
+                "language server",
+                &program.command,
+                &program.arguments,
+                &program.environment,
+                &program.extension_folder,
+            )
         }))
     }
 

@@ -14,8 +14,16 @@ const MANIFEST: &[&str] = &[
     "hidden_files",
     "companion_files",
 ];
-const LANGUAGE_SERVER: &[&str] =
-    &["command", "arguments", "languages", "token_kinds", "initialization_options", "settings", "is_supplement"];
+const LANGUAGE_SERVER: &[&str] = &[
+    "command",
+    "arguments",
+    "environment",
+    "languages",
+    "token_kinds",
+    "initialization_options",
+    "settings",
+    "is_supplement",
+];
 const BACKGROUND_PROGRAM: &[&str] = &["command", "arguments", "settings"];
 const HIDING_RULE: &[&str] = &["with_file", "patterns"];
 const COMPANION_RULE: &[&str] = &["with_file", "ending"];
@@ -67,7 +75,7 @@ mod tests {
             language_servers: [(
                 command: "", comand: "", arguments: [], languages: {"Rust": "rust"}, token_kinds: {"a": "type"},
                 initialization_options: {"free": 1}, settings: {"free": {"x": 1}},
-                is_supplement: true,
+                is_supplement: true, environment: {"FREE": ""},
             )],
             background_programs: [(command: "", arguments: [], settings: {"free": 1}, langauges: [])],
             settings: [(key: "", title: "", description: "", default: 1, choices: [(value: "", label: "", icon: "")])],

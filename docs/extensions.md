@@ -95,6 +95,7 @@ HermuxCode does not understand code by itself. Extensions connect it to language
 | --- | --- |
 | `command` | A program in the `PATH`, or with a slash, a path inside of the extension such as `bin/server` |
 | `arguments` | Optional list of arguments, for example `["--stdio"]` |
+| `environment` | Optional environment variables, for example `{ "RULES": "{extension}/rules.json" }`. `{extension}` stands for the folder of the extension. Needs HermuxCode 1.3.0 |
 | `languages` | Names as in **Change Language Mode**, each with the [identifier](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/#textDocumentItem) that the server expects |
 | `token_kinds` | Optional, what the server's own token types mean, see [colors of code](#colors-of-code) |
 | `initialization_options` | Optional, sent to the server when it starts |

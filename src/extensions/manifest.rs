@@ -18,6 +18,9 @@ use crate::language::tokens::TokenKind;
 use crate::workspace::companion_files::CompanionRule;
 use crate::workspace::hidden_files::HidingRule;
 
+/// Stands for the folder of the extension in environment variables.
+const EXTENSION_FOLDER: &str = "{extension}";
+
 /// Read on its own first, because a newer editor may know manifests that this one cannot read.
 #[derive(Deserialize)]
 struct Requirement {
@@ -49,6 +52,8 @@ struct ServerManifest {
     command: String,
     #[serde(default)]
     arguments: Vec<String>,
+    #[serde(default)]
+    environment: HashMap<String, String>,
     /// From the names in the language picker to the identifiers that the server knows.
     languages: HashMap<String, String>,
     /// From the names that the server has for its token types to those of the editor.
@@ -69,6 +74,11 @@ struct ProgramManifest {
     arguments: Vec<String>,
     #[serde(default)]
     settings: Value,
+}
+
+fn with_folder(environment: HashMap<String, String>, folder: &Path) -> HashMap<String, String> {
+    let folder = folder.to_string_lossy();
+    environment.into_iter().map(|(name, value)| (name, value.replace(EXTENSION_FOLDER, &folder))).collect()
 }
 
 pub fn load(path: &Path) -> Result<Extension> {
@@ -97,6 +107,7 @@ pub fn load(path: &Path) -> Result<Extension> {
             name: manifest.name.clone(),
             command: server.command,
             arguments: server.arguments,
+            environment: with_folder(server.environment, folder),
             languages: known_languages(server.languages, &mut notes),
             token_kinds: known_token_kinds(server.token_kinds, &mut notes),
             initialization_options: server.initialization_options,

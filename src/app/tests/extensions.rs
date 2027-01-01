@@ -240,12 +240,13 @@ pub fn install_rust_extension(driver: &mut Driver) {
 /// The manifest refers to the `bin` folder of the repository, which is too large to copy for every test.
 pub fn install_official_extension(driver: &mut Driver, name: &str) {
     let extension = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hermux-extensions").join(name);
-    let bin = extension.join("bin/").to_string_lossy().replace('\\', "/");
+    let folder = extension.to_string_lossy().replace('\\', "/");
     let manifest = std::fs::read_to_string(extension.join("extension.ron")).unwrap();
     // The next version of the editor is tested before it has its number.
     let lines = manifest.lines().filter(|line| !line.contains("minimum_editor_version"));
     let manifest: String = lines.map(|line| format!("{line}\n")).collect();
-    driver.install_extension(name, &manifest.replace("\"bin/", &format!("\"{bin}")));
+    let manifest = manifest.replace("\"bin/", &format!("\"{folder}/bin/")).replace("{extension}", &folder);
+    driver.install_extension(name, &manifest);
 }
 
 #[test]

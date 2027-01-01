@@ -2,6 +2,7 @@
 
 pub mod launcher;
 mod program;
+pub mod running_programs;
 
 use std::process::Command;
 

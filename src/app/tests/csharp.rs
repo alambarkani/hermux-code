@@ -34,6 +34,24 @@ class Shape
 }
 ";
 
+/// Shaped like those of Unity's own package for code editors, whose output folder is often emptied.
+const UNITY_PROJECT: &str = r#"<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>Temp\obj\$(MSBuildProjectName)</BaseIntermediateOutputPath>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <PropertyGroup>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <TargetFramework>netstandard2.1</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Assets\Shape.cs" />
+    <Compile Include="Assets\Player.cs" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>
+"#;
+
 fn open_program(program: &str) -> Driver {
     let mut driver = Driver::new(&[("Shapes.csproj", PROJECT), ("Shape.cs", SHAPE), ("Program.cs", program)]);
     install_official_extension(&mut driver, "csharp-language");
@@ -88,6 +106,26 @@ fn csharp_ls_helps_with_writing_code() {
     ctrl_click(&mut driver, method);
     driver.wait_until("the definition is opened", |app| app.buffers.iter().count() == 2);
     assert!(driver.text().contains("How much it covers."));
+}
+
+#[test]
+#[ignore = "needs the C# extension next to this repository, with its csharp-ls, and the .NET SDK"]
+fn csharp_ls_loads_unity_projects_without_searching_or_restoring_them() {
+    let mut driver = Driver::new(&[
+        ("ProjectSettings/ProjectVersion.txt", "m_EditorVersion: 6000.0.0f1\n"),
+        ("Game.csproj", UNITY_PROJECT),
+        ("Assets/Shape.cs", SHAPE),
+        ("Assets/Player.cs", "using Shapes;\n\nclass Player\n{\n    Shape shape;\n}\n"),
+    ]);
+    install_official_extension(&mut driver, "csharp-language");
+    driver.open("Assets/Player.cs");
+    wait_for_project(&mut driver);
+    move_cursor(&mut driver, 4, 6);
+    let class = cursor_center(&driver);
+    ctrl_click(&mut driver, class);
+    driver.wait_until("the definition is opened", |app| app.buffers.iter().count() == 2);
+    assert!(driver.text().contains("How much it covers."));
+    assert!(!driver.path("Temp/obj/Game/project.assets.json").exists());
 }
 
 #[test]
