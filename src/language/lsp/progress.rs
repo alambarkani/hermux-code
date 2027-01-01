@@ -45,8 +45,9 @@ impl Progress {
         let task = self.tasks.iter().rfind(|task| !task.title.is_empty())?;
         let title = task.title.trim_end_matches(['.', '…']);
         Some(match task.percentage {
-            Some(percentage) => format!("{title} {percentage}%"),
-            None => format!("{title}…"),
+            // Servers can go on for a while after the last step, which would look stuck.
+            Some(percentage) if percentage < 100 => format!("{title} {percentage}%"),
+            _ => format!("{title}…"),
         })
     }
 
@@ -72,6 +73,7 @@ mod tests {
         assert_eq!(tell(json!("b"), begin).unwrap(), "Indexing 0%");
         assert_eq!(tell(json!("b"), json!({"kind": "report", "percentage": 45})).unwrap(), "Indexing 45%");
         assert_eq!(tell(json!("b"), json!({"kind": "report", "message": "x"})).unwrap(), "Indexing 45%");
+        assert_eq!(tell(json!("b"), json!({"kind": "report", "percentage": 100})).unwrap(), "Indexing…");
         assert_eq!(tell(json!("b"), json!({"kind": "end"})).unwrap(), "Loading…");
         assert_eq!(tell(json!(1), json!({"kind": "end"})), None);
     }

@@ -319,6 +319,19 @@ pub(super) fn ctrl_click(driver: &mut Driver, position: Pos2) {
 }
 
 #[test]
+fn a_definition_tells_what_it_waits_for() {
+    let mut driver = Driver::new(&[("a.rs", "b();\n"), ("b.rs", "fn b() {}\n")]);
+    let server = FakeAssistant::install(&mut driver);
+    driver.open("a.rs");
+    press(&mut driver, Key::F12);
+    driver.app().server_activities.insert(0, "C#: Loading Game…".to_owned());
+    driver.wait_for_label("The definition opens as soon as the language server is ready. C#: Loading Game…");
+    let found = vec![definition(&driver, "b.rs", 0, 3)];
+    answer_definitions(&mut driver, &server, found);
+    assert_eq!(place(&mut driver), ("b.rs".to_owned(), (0, 3)));
+}
+
+#[test]
 fn definitions_open_with_a_key_and_the_way_back_is_kept() {
     let mut driver = Driver::new(&[("a.rs", "b();\n"), ("b.rs", "\n\nfn b() {}\nfn b() {}\n")]);
     let server = FakeAssistant::install(&mut driver);

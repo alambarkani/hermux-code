@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use crate::app::HermuxApp;
 use crate::app::action::{Action, Location};
 use crate::editor::buffer::BufferId;
@@ -9,11 +11,16 @@ use crate::workspace::is_same_path;
 
 use super::Moment;
 
+/// After this time, people wonder whether their click was noticed.
+const SILENT_WAIT: Duration = Duration::from_secs(1);
+
 /// A jump that waits for the language server.
 pub(super) struct DefinitionSearch {
     buffer: BufferId,
     moment: Moment,
     pending: Pending<Vec<CodeLocation>>,
+    /// When to tell what it waits for, unless that has happened.
+    explanation_due: Option<Instant>,
 }
 
 impl HermuxApp {
@@ -27,11 +34,29 @@ impl HermuxApp {
         };
         let (reply, pending) = self.new_request();
         place.server.find_definitions(place.at, reply);
-        self.code_assist.definition = Some(DefinitionSearch { buffer: id, moment: Moment::of(buffer), pending });
+        self.code_assist.definition = Some(DefinitionSearch {
+            buffer: id,
+            moment: Moment::of(buffer),
+            pending,
+            explanation_due: Some(Instant::now() + SILENT_WAIT),
+        });
+        self.context.request_repaint_after(SILENT_WAIT);
+    }
+
+    fn explain_slow_definition(&mut self) {
+        let Some(search) = &mut self.code_assist.definition else {
+            return;
+        };
+        if let Some(activity) = self.server_activities.values().next()
+            && search.explanation_due.take_if(|due| *due <= Instant::now()).is_some()
+        {
+            self.notifications.info(format!("The definition opens as soon as the language server is ready. {activity}"));
+        }
     }
 
     pub(super) fn receive_definitions(&mut self) {
         let Some(answer) = self.code_assist.definition.as_ref().and_then(|search| search.pending.poll()) else {
+            self.explain_slow_definition();
             return;
         };
         let Some(search) = self.code_assist.definition.take() else {
