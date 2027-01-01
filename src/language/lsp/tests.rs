@@ -124,6 +124,7 @@ fn config(folder: &Path) -> ServerConfig {
         token_kinds: HashMap::from([("magic".to_owned(), TokenKind::Macro)]),
         initialization_options: json!({"fast": true}),
         settings: json!({"fake": {"level": 3}}),
+        is_supplement: false,
         extension_folder: folder.to_path_buf(),
     }
 }

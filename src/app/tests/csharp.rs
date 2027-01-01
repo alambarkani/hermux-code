@@ -41,7 +41,7 @@ fn open_program(program: &str) -> Driver {
     driver
 }
 
-fn color_of(app: &HermuxApp, line: usize, word: &str) -> Option<Color32> {
+pub(super) fn color_of(app: &HermuxApp, line: usize, word: &str) -> Option<Color32> {
     let buffer = app.buffers.iter().next().unwrap();
     let start = buffer.document.line_text(line).find(word).unwrap();
     buffer.spans(line).iter().find(|span| span.end > start).map(|span| span.color)

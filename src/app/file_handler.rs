@@ -31,6 +31,7 @@ impl HermuxApp {
         }
         self.start_language_servers();
         self.session.remember_folder(path);
+        self.announce_folder();
         self.is_sidebar_visible = true;
     }
 

@@ -173,6 +173,10 @@ impl ConfigStore {
         self.folder.join("backups")
     }
 
+    pub fn windows_folder(&self) -> PathBuf {
+        self.folder.join("windows")
+    }
+
     pub fn crash_log_path(&self) -> PathBuf {
         self.folder.join("crash.log")
     }

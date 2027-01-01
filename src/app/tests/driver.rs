@@ -12,6 +12,7 @@ use crate::app::HermuxApp;
 use crate::app::command::Command;
 use crate::extensions::marketplace::tests::{marketplace_for, published};
 use crate::recovery::UnsavedWork;
+use crate::running_windows::{OpenRequest, hand_over};
 use crate::settings::ConfigStore;
 use crate::workspace::trust::FolderTrust;
 
@@ -94,6 +95,11 @@ impl Driver {
         let files = published(id, version, files);
         let folder = self.config.path().join("extensions");
         self.app().marketplace = marketplace_for(&folder, files, || {});
+    }
+
+    /// Like a program that is started while this one is running.
+    pub fn hand_over(&self, request: &OpenRequest) -> bool {
+        hand_over(&ConfigStore::in_folder(self.config.path().to_path_buf()).windows_folder(), request)
     }
 
     pub fn app(&mut self) -> &mut HermuxApp {
@@ -227,9 +233,11 @@ impl Driver {
 
 fn start(config: &Path, paths: Vec<PathBuf>) -> Harness<'static, HermuxApp> {
     let config = ConfigStore::in_folder(config.to_path_buf());
+    let mut request = OpenRequest::default();
+    paths.into_iter().for_each(|path| request.add(path));
     let icon = eframe::icon_data::from_png_bytes(crate::ICON).unwrap_or_default();
     Harness::builder()
         .with_size([1440.0, 900.0])
         .with_step_dt(1.0 / 60.0)
-        .build_eframe(move |creation| HermuxApp::new(&creation.egui_ctx, config, &icon, paths))
+        .build_eframe(move |creation| HermuxApp::new(&creation.egui_ctx, config, &icon, request))
 }

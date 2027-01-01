@@ -72,8 +72,9 @@ HermuxCode does not understand code by itself. Extensions connect it to language
 | `token_kinds` | Optional, what the server's own token types mean, see [colors of code](#colors-of-code) |
 | `initialization_options` | Optional, sent to the server when it starts |
 | `settings` | Optional, for servers that ask for their configuration, grouped by section: `{ "gopls": { "staticcheck": true } }` |
+| `is_supplement` | Optional, `true` if the server only adds to what another one knows, see [supplements](#supplements). Needs HermuxCode 1.1.0 |
 
-A server starts with the first open file in one of its languages and works on the open folder, once the user [trusts](../README.md#folder-trust) it. If several extensions support a language, the one whose folder comes first in the alphabet is used.
+A server starts with the first open file in one of its languages and works on the open folder, once the user [trusts](../README.md#folder-trust) it. If several extensions support a language, the one whose folder comes first in the alphabet is used, together with all [supplements](#supplements).
 
 HermuxCode asks a server for what it announces to support:
 
@@ -99,6 +100,12 @@ A quick fix can consist of edits, of a command that the server lists in its `exe
 Further features start as a method of `LanguageServer` in `src/language/mod.rs`.
 
 Open files reach the server as text, whatever their encoding is on disk. Changes by a server to files that are not open, such as renaming, are refused unless these files are UTF-8, because servers read them as UTF-8.
+
+### Supplements
+
+A framework can have knowledge about a language that the server of the language lacks, such as the methods that Unity calls by their name. A server with `is_supplement: true` adds it: its suggestions and explanations appear together with those of the main server, whichever extension that comes from. Everything else, such as errors, definitions and colors, comes from the main server alone.
+
+Both receive all open files of the language. A supplement also works if no main server is installed, and a slow main server does not hold it back for more than two seconds.
 
 ### Colors of code
 

@@ -52,6 +52,8 @@ struct ServerManifest {
     initialization_options: Value,
     #[serde(default)]
     settings: Value,
+    #[serde(default)]
+    is_supplement: bool,
 }
 
 #[derive(Deserialize)]
@@ -87,6 +89,7 @@ pub fn load(path: &Path) -> Result<Extension> {
             token_kinds: known_token_kinds(server.token_kinds, &mut notes),
             initialization_options: server.initialization_options,
             settings: server.settings,
+            is_supplement: server.is_supplement,
             extension_folder: folder.to_path_buf(),
         })
         .collect();

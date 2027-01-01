@@ -2,6 +2,7 @@
 
 mod app;
 mod atomic_file;
+mod command_line;
 mod crash_log;
 mod docking;
 mod editor;
@@ -11,7 +12,9 @@ mod git;
 mod http;
 mod language;
 mod process;
+mod program_folder;
 mod recovery;
+mod running_windows;
 mod settings;
 mod terminal;
 mod theme;
@@ -19,9 +22,8 @@ mod ui;
 mod updater;
 mod workspace;
 
-use std::path::PathBuf;
-
 use app::HermuxApp;
+use command_line::CommandLine;
 use eframe::egui::ViewportBuilder;
 use settings::ConfigStore;
 
@@ -31,7 +33,10 @@ fn main() -> eframe::Result {
     let config = ConfigStore::for_user();
     let crash_log = config.crash_log_path();
     crash_log::record_panics(crash_log.clone());
-    let paths: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    let CommandLine { request, reuses_window } = CommandLine::parse(std::env::args_os().skip(1));
+    if reuses_window && running_windows::hand_over(&config.windows_folder(), &request) {
+        return Ok(());
+    }
     let icon = eframe::icon_data::from_png_bytes(ICON).expect("the bundled icon is a valid PNG");
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
@@ -53,7 +58,7 @@ fn main() -> eframe::Result {
                 &creation.egui_ctx,
                 config,
                 &icon,
-                paths,
+                request,
             )))
         }),
     );

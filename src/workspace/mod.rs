@@ -19,10 +19,19 @@ pub fn relative_label(root: Option<&Path>, path: &Path) -> String {
 
 /// Windows ignores case in paths and accepts both slashes.
 pub fn is_same_path(first: &Path, second: &Path) -> bool {
+    comparable(first) == comparable(second)
+}
+
+pub fn is_inside(path: &Path, folder: &Path) -> bool {
+    comparable(path).starts_with(&comparable(folder))
+}
+
+/// Ends with a separator, so that `C:\app` does not cover `C:\app-other`.
+fn comparable(path: &Path) -> String {
+    let text = path.to_string_lossy();
     if cfg!(windows) {
-        let normalize = |path: &Path| path.to_string_lossy().replace('/', "\\").to_lowercase();
-        normalize(first) == normalize(second)
+        format!("{}\\", text.replace('/', "\\").to_lowercase().trim_end_matches('\\'))
     } else {
-        first == second
+        format!("{}/", text.trim_end_matches('/'))
     }
 }

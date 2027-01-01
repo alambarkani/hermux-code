@@ -58,6 +58,8 @@ pub struct ServerConfig {
     pub token_kinds: HashMap<String, TokenKind>,
     pub initialization_options: Value,
     pub settings: Value,
+    /// Only adds suggestions and explanations to those of the language's main server.
+    pub is_supplement: bool,
     pub extension_folder: PathBuf,
 }
 

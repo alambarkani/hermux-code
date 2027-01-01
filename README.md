@@ -14,6 +14,12 @@ cargo run --release
 
 Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without arguments the last session comes back.
 
+Other programs can open a file at a line and a column with `--goto`. With `--reuse-window`, everything opens in the window that already shows the folder, or that shows a folder with the file if none is named:
+
+```powershell
+hermux-code.exe --reuse-window C:\my\project --goto C:\my\project\main.rs:12:5
+```
+
 ## What it does
 
 - Tabs with previews, split editors, multiple cursors, undo history, find and replace
@@ -26,6 +32,7 @@ Pass a folder or files to open them: `hermux-code.exe C:\my\project`. Without ar
 - Terminals, Hermux Dark and Hermux Light, settings page, session restore
 - [Keyboard shortcuts](#keyboard-shortcuts) that you can change (`Ctrl+K Ctrl+S`)
 - Files in UTF-8, UTF-16 and [older encodings](#encodings), which keep their encoding when they are saved
+- [Unity](https://github.com/alambarkani/hermux-extensions/tree/main/unity): opens scripts from Unity at their line, suggests its messages, and colors UI Toolkit files (`.uxml`, `.uss`)
 - Unsaved edits, also in files without a name, come back after a crash
 - Asks before language servers and Git may run programs of a [folder you have not trusted](#folder-trust)
 
@@ -36,6 +43,7 @@ Settings and the session are stored in `%APPDATA%\HermuxCode-egui`. Set `HERMUX_
 - `backups`: copies of unsaved edits, written every two seconds and deleted once they are saved or discarded. If restored edits ever keep the editor from starting, move this folder away.
 - `shortcuts.json`: the [keyboard shortcuts](#keyboard-shortcuts) that you have changed.
 - `folder-trust.json`: which folders you trust, and which not.
+- `windows`: where running windows receive what other programs want them to open. Each deletes its folder when it closes.
 - `crash.log`: why the editor crashed, also under **Help: Open Crash Log**. Error messages can contain parts of your text. The file stays on your computer.
 - `settings.broken.json`: your settings file, if it could not be read when a setting was changed. `shortcuts.broken.json` is the same for your shortcuts.
 
@@ -74,6 +82,7 @@ Without trust, no file of the folder reaches a language server, and Git is turne
 | `src/editor` | Text, cursors, undo, search and syntax highlighting, without any drawing |
 | `src/extensions` | Reads the manifests of installed extensions, and installs new ones from the marketplace |
 | `src/http` | What the updater and the marketplace need for downloads |
+| `src/running_windows` | Hands over files to a window that is already open |
 | `src/recovery` | Backups of unsaved edits, and finding those that a crash left behind |
 | `src/language` | What language servers have to provide, and the protocol client in `lsp` |
 | `src/updater` | Finds, downloads and installs new versions |
@@ -91,7 +100,7 @@ Panels never change the application directly. They record an `Action`, which `He
 cargo test
 ```
 
-The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames, formats and refactors with a real language server. `cargo test rust_analyzer -- --ignored` checks colors, errors, suggestions, parameter hints, explanations, definitions, references, quick fixes and formatting with rust-analyzer. `cargo test csharp_ls -- --ignored` does the same with csharp-ls, from the C# extension in `hermux-extensions`.
+The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames, formats and refactors with a real language server. `cargo test rust_analyzer -- --ignored` checks colors, errors, suggestions, parameter hints, explanations, definitions, references, quick fixes and formatting with rust-analyzer. `cargo test csharp_ls -- --ignored` does the same with csharp-ls, from the C# extension in `hermux-extensions`, and `cargo test unity_messages -- --ignored` together with the Unity extension.
 
 GitHub runs `cargo test` for every push and pull request.
 
