@@ -119,7 +119,7 @@ fn editing(text: &str, line: usize, column: usize) -> (Driver, Arc<FakeAssistant
     (driver, server)
 }
 
-fn move_cursor(driver: &mut Driver, line: usize, column: usize) {
+pub(super) fn move_cursor(driver: &mut Driver, line: usize, column: usize) {
     driver.app().go_to(&Location { line, columns: column..column });
     driver.step();
 }
@@ -128,7 +128,7 @@ fn labels(driver: &mut Driver) -> Vec<String> {
     driver.app().code_assist.suggested_labels().into_iter().map(str::to_owned).collect()
 }
 
-fn press(driver: &mut Driver, key: Key) {
+pub(super) fn press(driver: &mut Driver, key: Key) {
     driver.press(Modifiers::NONE, key);
 }
 
@@ -300,12 +300,12 @@ fn place(driver: &mut Driver) -> (String, (usize, usize)) {
 }
 
 /// The middle of the cursor on the screen.
-fn cursor_center(driver: &Driver) -> Pos2 {
+pub(super) fn cursor_center(driver: &Driver) -> Pos2 {
     let ime = driver.harness.output().platform_output.ime.as_ref();
     ime.expect("the editor has the focus").cursor_rect.center()
 }
 
-fn ctrl_click(driver: &mut Driver, position: Pos2) {
+pub(super) fn ctrl_click(driver: &mut Driver, position: Pos2) {
     driver.harness.hover_at(position);
     driver.harness.event(Event::ModifiersChanged(Modifiers::COMMAND));
     driver.step();

@@ -325,7 +325,7 @@ fn references_do_not_wait_for_a_server_that_was_stopped() {
 }
 
 /// Asks again until the server has understood the project.
-fn wait_for_quick_fix(driver: &mut Driver, title: &str) {
+pub(super) fn wait_for_quick_fix(driver: &mut Driver, title: &str) {
     for _ in 0..200 {
         driver.app().quick_input = None;
         driver.run(Command::ShowQuickFixes);
@@ -338,7 +338,7 @@ fn wait_for_quick_fix(driver: &mut Driver, title: &str) {
     panic!("{title} was never offered, messages: {:?}", driver.app().notifications.texts());
 }
 
-fn wait_for_references(driver: &mut Driver, count: usize) {
+pub(super) fn wait_for_references(driver: &mut Driver, count: usize) {
     let found = |app: &crate::app::HermuxApp| app.references.files().iter().map(|file| file.lines.len()).sum::<usize>();
     for _ in 0..100 {
         driver.run(Command::FindReferences);

@@ -91,7 +91,7 @@ Panels never change the application directly. They record an `Action`, which `He
 cargo test
 ```
 
-The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames, formats and refactors with a real language server. `cargo test rust_analyzer -- --ignored` checks colors, errors, suggestions, parameter hints, explanations, definitions, references, quick fixes and formatting with rust-analyzer.
+The tests in `src/app/tests` drive the real interface without a window. `cargo test screenshots -- --ignored` renders the main views to `target/screenshots`, and `cargo test gopls -- --ignored` renames, formats and refactors with a real language server. `cargo test rust_analyzer -- --ignored` checks colors, errors, suggestions, parameter hints, explanations, definitions, references, quick fixes and formatting with rust-analyzer. `cargo test csharp_ls -- --ignored` does the same with csharp-ls, from the C# extension in `hermux-extensions`.
 
 GitHub runs `cargo test` for every push and pull request.
 

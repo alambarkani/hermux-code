@@ -1,5 +1,6 @@
 mod code_assist;
 mod code_changes;
+mod csharp;
 mod driver;
 mod editing;
 mod encodings;

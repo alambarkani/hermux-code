@@ -234,10 +234,15 @@ fn an_extension_that_was_added_meanwhile_is_not_installed_again() {
 
 /// Uses the extension from the repository next to this one, with the rust-analyzer in it.
 pub fn install_rust_extension(driver: &mut Driver) {
-    let extension = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hermux-extensions/rust-language");
-    let program = extension.join("bin/rust-analyzer").to_string_lossy().replace('\\', "/");
+    install_official_extension(driver, "rust-language");
+}
+
+/// The manifest refers to the `bin` folder of the repository, which is too large to copy for every test.
+pub fn install_official_extension(driver: &mut Driver, name: &str) {
+    let extension = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hermux-extensions").join(name);
+    let bin = extension.join("bin/").to_string_lossy().replace('\\', "/");
     let manifest = std::fs::read_to_string(extension.join("extension.ron")).unwrap();
-    driver.install_extension("rust-language", &manifest.replace("bin/rust-analyzer", &program));
+    driver.install_extension(name, &manifest.replace("\"bin/", &format!("\"{bin}")));
 }
 
 #[test]
