@@ -1,5 +1,19 @@
 # What's new in HermuxCode
 
+## 1.0.0
+
+The first stable version. It is the beta 0.12.2 with a new number, so nothing changes if you already use that.
+
+- Extensions made for 1.0 keep working in all versions 1.x. The [documentation](https://github.com/alambarkani/hermux-code/blob/main/docs/extensions.md#what-stays-the-same) says what they can rely on.
+- The [marketplace](https://github.com/alambarkani/hermux-marketplace) has extensions for C#, Rust and Discord. With a language extension you get suggestions, errors, definitions, references, renaming, quick fixes, formatting and colors by meaning.
+- Updates are signed and install from the status bar. If one does not work, there is a [way back](https://github.com/alambarkani/hermux-code/blob/main/docs/releases.md#going-back-to-the-previous-version).
+
+Good to know:
+
+- HermuxCode is for Windows only and has no debugger.
+- The installer is not signed, so Windows may show a warning before it runs.
+- Refactorings that create, rename or delete files do not work yet.
+
 ## 0.12.2
 
 - Quick fixes, refactorings and formatting by a language server no longer leave stray line ending characters in files, which could happen with C#.
