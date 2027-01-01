@@ -27,6 +27,9 @@ pub fn detect_syntax(file_name: &str, first_line: &str) -> &'static SyntaxRefere
         "mts" | "cts" => "ts",
         "mjs" | "cjs" => "js",
         "jsx" => "tsx",
+        // Unity's UI Toolkit.
+        "uxml" => "xml",
+        "uss" | "tss" => "css",
         other => other,
     };
     SYNTAXES
@@ -403,6 +406,12 @@ mod tests {
             .filter(|name| detect_syntax(name, "").name == "Plain Text")
             .collect();
         assert_eq!(plain, Vec::<&str>::new());
+    }
+
+    #[test]
+    fn ui_toolkit_files_look_like_the_languages_they_are_based_on() {
+        let syntax = |name: &str| detect_syntax(name, "").name.as_str();
+        assert_eq!(["a.uxml", "a.uss", "a.tss"].map(syntax), ["XML", "CSS", "CSS"]);
     }
 
     #[test]
