@@ -46,6 +46,10 @@ fn checks_only_happen_on_request_when_switched_off() {
     assert_eq!(driver.app().updater.state(), &UpdateState::Idle);
     driver.run(Command::CheckForUpdates);
     driver.wait_until("the update is offered", |app| app.dialog.is_some());
+    driver.click("What's New");
+    assert!(driver.app().dialog.is_none());
+    driver.run(Command::CheckForUpdates);
+    driver.wait_until("the update is offered again", |app| app.dialog.is_some());
     driver.click("Update");
     driver.wait_until("the update is installed", |app| matches!(app.updater.state(), UpdateState::Installed(_)));
 }

@@ -99,6 +99,7 @@ pub enum Action {
     ResetExtensionSettings(String),
     InstallUpdate,
     OpenDownloadPage,
+    OpenReleaseNotes,
     Restart,
     /// Loses unsaved changes.
     Quit(AfterQuitting),

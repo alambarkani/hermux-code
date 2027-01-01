@@ -54,6 +54,10 @@ impl ReleaseSource {
         format!("{}/latest", self.url)
     }
 
+    pub fn release_notes_page(&self, version: &Version) -> String {
+        format!("{}/tag/v{version}", self.url)
+    }
+
     pub fn manifest_url(&self) -> String {
         format!("{}/latest/download/{MANIFEST_NAME}", self.url)
     }

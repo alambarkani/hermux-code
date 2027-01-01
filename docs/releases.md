@@ -15,11 +15,25 @@ How it works:
 1. The program reads `latest.json` from the latest release, with the newest version and the name, size and checksum of its package.
 2. It checks the signature in `latest.json.minisig` with the public key that is built into it, and refuses releases without a valid one.
 3. It downloads the package and compares it with the size and the checksum.
-4. It renames the running program to `*.old`, puts the new one in its place, and removes the old one at a later start.
+4. It renames the running program to `*.old`, puts the new one in its place, and keeps the latest `*.old` until the next update.
 
 Somebody who can publish releases in the repository, but does not have the private key, therefore cannot send updates to installed copies. Version 0.1.0 does not check signatures yet.
 
 Copies that were not installed, such as those built by Cargo, never replace themselves.
+
+## Going back to the previous version
+
+If a new version does not work, close all windows of HermuxCode and put the previous program back. This renames the broken program and then the latest one with the ending `.old`:
+
+```powershell
+Set-Location "$env:LOCALAPPDATA\Programs\HermuxCode-egui"
+$previous = Get-ChildItem *.old | Sort-Object Name | Select-Object -Last 1
+if ($previous) { Rename-Item hermux-code.exe hermux-code.broken.exe; Rename-Item $previous.FullName hermux-code.exe }
+```
+
+HermuxCode offers the new version again, which you can ignore until there is a newer one. Delete `hermux-code.broken.exe` afterwards.
+
+Versions before 0.12.0 remove the previous program at the next start. For them, or if there is no `.old` file, install an earlier [release](https://github.com/alambarkani/hermux-code/releases): uninstall HermuxCode first, which keeps your settings.
 
 ## The key for updates
 
@@ -44,8 +58,9 @@ Keep a copy of the private key and the password somewhere safe, and never commit
 
 ## Publishing a version
 
-1. Raise `version` in `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and commit both. If you also update dependencies, run `cargo run --package notices` and commit `THIRD-PARTY-NOTICES.txt` as well.
-2. Push a tag with the same version:
+1. Describe the version in `CHANGELOG.md`, for people who use the editor and not for those who develop it. The heading is the version, such as `## 0.2.0`. This text is published with the release, and without it nothing is.
+2. Raise `version` in `Cargo.toml`, run `cargo check` to update `Cargo.lock`, and commit both. If you also update dependencies, run `cargo run --package notices` and commit `THIRD-PARTY-NOTICES.txt` as well.
+3. Push a tag with the same version:
 
    ```powershell
    git tag v0.2.0

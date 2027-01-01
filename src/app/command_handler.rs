@@ -188,6 +188,7 @@ impl HermuxApp {
             Command::OpenExtensionsFolder => self.open_extensions_folder(),
             Command::ReloadExtensions => self.reload_extensions(),
             Command::CheckForUpdates => self.check_for_updates(),
+            Command::ShowReleaseNotes => self.open_release_notes(),
             Command::OpenCrashLog => self.open_crash_log(),
             Command::ShowThirdPartyNotices => self.show_third_party_notices(),
             Command::ShowAbout => self.show_about(),

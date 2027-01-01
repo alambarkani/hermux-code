@@ -121,6 +121,7 @@ impl HermuxApp {
             Action::ResetExtensionSettings(id) => self.reset_extension_settings(&id),
             Action::InstallUpdate => self.updater.install(),
             Action::OpenDownloadPage => self.open_download_page(),
+            Action::OpenReleaseNotes => self.open_release_notes(),
             Action::Restart => self.restart(),
             Action::SaveAllAndQuit(next) => {
                 if self.save_all() {

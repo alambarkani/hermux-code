@@ -66,7 +66,7 @@ impl Updater {
     pub fn for_this_copy(wake: impl Fn() + Send + Sync + 'static) -> Self {
         let installation = Installation::of_this_program();
         if let Some(installation) = &installation {
-            installation.remove_replaced_programs();
+            installation.remove_outdated_programs();
         }
         Self::new(ReleaseSource::official(), installation, wake)
     }
@@ -95,6 +95,16 @@ impl Updater {
 
     pub fn download_page(&self) -> String {
         self.source.download_page()
+    }
+
+    /// Describes the version that an update brings, or otherwise this one.
+    pub fn release_notes_page(&self) -> String {
+        let version = match &self.state {
+            UpdateState::Available(release) | UpdateState::Downloading { release, .. } => &release.version,
+            UpdateState::Installed(version) => version,
+            UpdateState::Idle | UpdateState::Checking => &self.source.current_version,
+        };
+        self.source.release_notes_page(version)
     }
 
     /// Checks now and then. Returns how long to wait for the next time.

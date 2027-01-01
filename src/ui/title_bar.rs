@@ -77,7 +77,7 @@ const MENUS: &[Menu] = &[
         "Terminal",
         &[&[Command::NewTerminal, Command::ToggleTerminal], &[Command::ClearTerminal, Command::CloseTerminal]],
     ),
-    ("Help", &[&[Command::CommandPalette], &[Command::CheckForUpdates, Command::OpenCrashLog], &[Command::ShowThirdPartyNotices, Command::ShowAbout]]),
+    ("Help", &[&[Command::CommandPalette], &[Command::CheckForUpdates, Command::ShowReleaseNotes, Command::OpenCrashLog], &[Command::ShowThirdPartyNotices, Command::ShowAbout]]),
 ];
 
 pub struct TitleBar<'a> {

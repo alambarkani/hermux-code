@@ -20,6 +20,11 @@ jobs:
           $packages = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages
           $version = ($packages | Where-Object name -eq "hermux-code").version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "The tag is $env:GITHUB_REF_NAME, but the version is $version." }
+      - name: Read the release notes
+        shell: pwsh
+        run: |
+          $notes = ./installer/release-notes.ps1 -Version $env:GITHUB_REF_NAME.TrimStart("v")
+          [IO.File]::WriteAllText("$env:RUNNER_TEMP/release-notes.md", $notes)
       - run: dotnet tool install --global wix --version 5.0.2
       - run: ./installer/build.ps1
         shell: pwsh
@@ -40,4 +45,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem target/release-files).FullName --generate-notes
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem target/release-files).FullName --notes-file "$env:RUNNER_TEMP/release-notes.md"

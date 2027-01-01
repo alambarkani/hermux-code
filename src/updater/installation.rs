@@ -59,15 +59,24 @@ impl Installation {
         })
     }
 
-    /// Cleans up after earlier updates. Programs that still run stay until the next time.
-    pub fn remove_replaced_programs(&self) {
+    /// Keeps the latest of the replaced programs, in case the new one does not work. Programs that
+    /// still run stay until the next time.
+    pub fn remove_outdated_programs(&self) {
         let files = self.program.parent().and_then(|folder| fs::read_dir(folder).ok());
-        for file in files.into_iter().flatten().flatten() {
-            if file.path().extension() == Some(OsStr::new(REPLACED_EXTENSION)) {
-                let _ = fs::remove_file(file.path());
-            }
+        let paths = files.into_iter().flatten().flatten().map(|file| file.path());
+        let mut replaced: Vec<PathBuf> =
+            paths.filter(|path| path.extension() == Some(OsStr::new(REPLACED_EXTENSION))).collect();
+        replaced.sort_by_key(|path| replaced_at(path));
+        replaced.pop();
+        for path in replaced {
+            let _ = fs::remove_file(path);
         }
     }
+}
+
+/// Reads the time from names such as `hermux-code.1767225600000.old`.
+fn replaced_at(path: &Path) -> Option<u128> {
+    Path::new(path.file_stem()?).extension()?.to_str()?.parse().ok()
 }
 
 fn unpack(package: &[u8], target: &Path) -> io::Result<()> {

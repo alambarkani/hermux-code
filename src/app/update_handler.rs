@@ -23,7 +23,7 @@ impl HermuxApp {
         match event {
             UpdateEvent::Found { release, is_requested: true } => self.offer_update(&release),
             UpdateEvent::Found { release, is_requested: false } => self.notifications.info(format!(
-                "HermuxCode {} is available. Install it from the status bar.",
+                "HermuxCode {} is available. Install it from the status bar, or read \"Help: What's New\" first.",
                 release.version
             )),
             UpdateEvent::UpToDate => self
@@ -65,12 +65,16 @@ impl HermuxApp {
         self.dialog = Some(Dialog {
             title: format!("HermuxCode {} is available", release.version),
             detail,
-            choices: vec![choice, DialogChoice::cancel()],
+            choices: vec![choice, DialogChoice::new("What's New", Action::OpenReleaseNotes), DialogChoice::cancel()],
         });
     }
 
     pub(super) fn open_download_page(&self) {
         self.context.open_url(OpenUrl::new_tab(self.updater.download_page()));
+    }
+
+    pub(super) fn open_release_notes(&self) {
+        self.context.open_url(OpenUrl::new_tab(self.updater.release_notes_page()));
     }
 
     /// Closes the window and starts the program again, after asking about unsaved changes.

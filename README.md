@@ -4,7 +4,7 @@ A small, fast code editor for Windows, written in Rust with [egui](https://githu
 
 ## Install
 
-Open the `.msi` of the [latest release](https://github.com/alambarkani/hermux-code/releases/latest). After that, new versions are installed from inside the editor. See [Releases](docs/releases.md) for how that works and how to publish one.
+Open the `.msi` of the [latest release](https://github.com/alambarkani/hermux-code/releases/latest). After that, new versions are installed from inside the editor. See [what's new](CHANGELOG.md), and [Releases](docs/releases.md) for how updates work, how to go back to the previous version and how to publish one.
 
 ## Run from source
 

@@ -112,8 +112,37 @@ fn a_newer_release_replaces_the_program() {
     assert_eq!(fixture.next_event(), UpdateEvent::Installed(version.clone()));
     assert_eq!(fixture.updater.state(), &UpdateState::Installed(version));
     assert_eq!((fixture.program().as_str(), fixture.file_count()), ("new program", 2));
-    fixture.updater.installation.as_ref().unwrap().remove_replaced_programs();
-    assert_eq!((fixture.program().as_str(), fixture.file_count()), ("new program", 1));
+}
+
+#[test]
+fn the_latest_replaced_program_is_kept_as_a_way_back() {
+    let fixture = Fixture::new(Vec::new());
+    let installation = fixture.updater.installation.as_ref().unwrap();
+    let replaced = |time: &str| fixture.folder.path().join(format!("editor.{time}.old"));
+    for time in ["999", "1000", "strange"] {
+        fs::write(replaced(time), time).unwrap();
+    }
+    for _ in 0..2 {
+        installation.remove_outdated_programs();
+        assert_eq!((fixture.program().as_str(), fixture.file_count()), ("old program", 2));
+        assert_eq!(fs::read_to_string(replaced("1000")).unwrap(), "1000");
+    }
+}
+
+#[test]
+fn release_notes_describe_the_offered_version() {
+    let mut fixture = Fixture::new(valid_release("2.0.0", "new program"));
+    assert!(fixture.updater.release_notes_page().ends_with("/tag/v1.2.0"));
+    fixture.updater.check_now();
+    fixture.next_event();
+    assert!(fixture.updater.release_notes_page().ends_with("/tag/v2.0.0"));
+}
+
+/// The release workflow publishes this entry and refuses versions without one.
+#[test]
+fn the_changelog_describes_this_version() {
+    let heading = format!("## {}", env!("CARGO_PKG_VERSION"));
+    assert!(include_str!("../../CHANGELOG.md").lines().any(|line| line == heading), "{heading} is missing");
 }
 
 #[test]
