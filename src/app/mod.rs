@@ -20,6 +20,7 @@ mod layout;
 mod navigation;
 mod open_files_snapshot;
 mod open_folder;
+mod open_requests;
 mod problems;
 mod recovery;
 pub mod shortcut;
@@ -59,6 +60,7 @@ use crate::extensions::marketplace::Marketplace;
 use crate::extensions::settings::ExtensionSettings;
 use crate::language::LanguageServers;
 use crate::recovery::UnsavedWork;
+use crate::running_windows::{OpenRequest, WindowInbox};
 use crate::settings::{ConfigStore, Session, Settings};
 use crate::theme::ColorTheme;
 use crate::ui::activity_bar::SideView;
@@ -90,6 +92,7 @@ pub struct HermuxApp {
     theme: ColorTheme,
     logo: TextureHandle,
 
+    inbox: Option<WindowInbox>,
     folder: Option<OpenFolder>,
     folder_trust: FolderTrust,
     buffers: BufferStore,
@@ -136,8 +139,8 @@ pub struct HermuxApp {
 }
 
 impl HermuxApp {
-    /// Starts with the files given on the command line, or with the last session without any.
-    pub fn new(context: &Context, config: ConfigStore, icon: &IconData, paths: Vec<PathBuf>) -> Self {
+    /// Starts with what the command line asks for, or with the last session without anything.
+    pub fn new(context: &Context, config: ConfigStore, icon: &IconData, request: OpenRequest) -> Self {
         fonts::install(context);
         context.options_mut(|options| options.zoom_with_keyboard = false);
         let (settings, settings_error) = config.load_settings();
@@ -159,6 +162,7 @@ impl HermuxApp {
             shortcuts_modified: None,
             theme,
             logo: load_logo(context, icon),
+            inbox: None,
             folder: None,
             folder_trust: config_trust,
             buffers: BufferStore::default(),
@@ -208,26 +212,22 @@ impl HermuxApp {
         }
         app.reload_shortcuts();
         app.load_extensions();
-        if paths.is_empty() {
+        app.open_inbox();
+        if request.is_empty() {
             if app.settings.restore_session {
                 app.restore_session();
             }
         } else {
-            app.open_paths(paths);
+            app.open_requested(request);
         }
         app.restore_unsaved_work();
         app
     }
 
     fn open_paths(&mut self, paths: Vec<PathBuf>) {
-        for path in paths {
-            let path = std::path::absolute(&path).unwrap_or(path);
-            if path.is_dir() {
-                self.open_folder(&path);
-            } else {
-                self.open_file(&path, None, false);
-            }
-        }
+        let mut request = OpenRequest::default();
+        paths.into_iter().for_each(|path| request.add(path));
+        self.open_requested(request);
     }
 
     fn restore_session(&mut self) {
@@ -287,6 +287,10 @@ impl HermuxApp {
 }
 
 impl eframe::App for HermuxApp {
+    fn logic(&mut self, _context: &Context, _frame: &mut eframe::Frame) {
+        self.come_forward_for_requests();
+    }
+
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.update(ui);
     }

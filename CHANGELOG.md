@@ -1,5 +1,13 @@
 # What's new in HermuxCode
 
+## 1.1.0
+
+- Unity can open scripts and errors in HermuxCode at their line, in the window that already shows the project. It needs the [package for Unity](https://github.com/alambarkani/hermux-extensions/tree/main/unity).
+- The Unity extension suggests and explains messages such as `Update` and `OnCollisionEnter`, next to what the C# extension suggests.
+- Files of Unity's UI Toolkit have colors: `.uxml`, `.uss` and `.tss`.
+- Other programs can open a file at a line with `--goto`, and use a running window with `--reuse-window`.
+- Extensions can add suggestions and explanations to the language server of another extension.
+
 ## 0.12.2
 
 - Quick fixes, refactorings and formatting by a language server no longer leave stray line ending characters in files, which could happen with C#.

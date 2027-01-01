@@ -242,6 +242,9 @@ pub fn install_official_extension(driver: &mut Driver, name: &str) {
     let extension = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../hermux-extensions").join(name);
     let bin = extension.join("bin/").to_string_lossy().replace('\\', "/");
     let manifest = std::fs::read_to_string(extension.join("extension.ron")).unwrap();
+    // The next version of the editor is tested before it has its number.
+    let lines = manifest.lines().filter(|line| !line.contains("minimum_editor_version"));
+    let manifest: String = lines.map(|line| format!("{line}\n")).collect();
     driver.install_extension(name, &manifest.replace("\"bin/", &format!("\"{bin}")));
 }
 

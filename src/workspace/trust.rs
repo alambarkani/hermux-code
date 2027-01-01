@@ -2,6 +2,8 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use super::comparable;
+
 /// Which folders may run their own programs, as the user has decided.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -35,16 +37,6 @@ impl FolderTrust {
     pub fn decide(&mut self, path: &Path, is_trusted: bool) {
         self.folders.retain(|folder| comparable(&folder.path) != comparable(path));
         self.folders.push(Decision { path: path.to_path_buf(), is_trusted });
-    }
-}
-
-/// Ends with a separator, so that `C:\app` does not cover `C:\app-other`.
-fn comparable(path: &Path) -> String {
-    let text = path.to_string_lossy();
-    if cfg!(windows) {
-        format!("{}\\", text.replace('/', "\\").to_lowercase().trim_end_matches('\\'))
-    } else {
-        format!("{}/", text.trim_end_matches('/'))
     }
 }
 

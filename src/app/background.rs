@@ -45,6 +45,7 @@ impl HermuxApp {
             self.is_panel_visible = false;
             self.groups.focus_editor();
         }
+        self.poll_open_requests();
         self.sync_settled_documents();
         self.poll_language_reports();
         self.poll_symbol_rename();
